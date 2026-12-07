@@ -95,19 +95,13 @@
   .del{background:transparent;border:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:4px;transition:.12s;flex:none;}
   .del:hover{color:#E5484D;}
 
-  .stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--raise);flex:none;}
-  .stepper button{width:30px;height:32px;border:none;background:transparent;color:var(--dim);cursor:pointer;display:grid;place-items:center;transition:.12s;}
-  .stepper button:hover{color:var(--chalk);background:var(--line);}
-  .stepper .val{min-width:28px;text-align:center;font-family:var(--mono);font-size:15px;color:var(--chalk);}
-
   /* grade pickers */
   .grades{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
   @media (min-width:680px){.grades{grid-template-columns:repeat(10,minmax(0,1fr));}}
   .logsection{padding:0 0 20px;border-bottom:1px solid var(--line);margin-bottom:18px;}
   .logsection .climb{background:transparent;border-width:0 0 1px;border-radius:0;padding:12px 0;margin:0;}
   .logsection .climb:last-child{border:0;padding-bottom:0;}
-  .logsection .stepper button{width:40px;height:44px;}
-  .logsection .sentbtn,.logsection .del{min-height:44px;min-width:44px;}
+  .logsection .del{min-height:44px;min-width:44px;}
   .logsection .del{margin-left:auto;}
   .logsection .chip{min-height:32px;}
   .noteslabel{display:block;font-weight:600;margin-bottom:8px;}
@@ -120,20 +114,12 @@
   .climbtop{display:flex;align-items:center;gap:9px;}
   .climbctl{display:flex;align-items:center;gap:9px;margin-top:9px;}
   .cg{font-family:var(--mono);font-weight:700;font-size:13px;padding:5px 9px;border-radius:8px;color:#16130F;flex:none;min-width:44px;text-align:center;}
-  /* A filled capsule read as a sticker stuck on the row. Now it is just the
-     word, with a check that only appears once the climb is sent. Padding is
-     kept for the tap target even though nothing is drawn around it. */
-  .sentbtn{border:none;background:transparent;color:var(--muted);padding:6px 4px;font-size:13px;
-    font-weight:400;cursor:pointer;transition:.15s;flex:none;font-family:var(--font);
-    display:inline-flex;align-items:center;gap:5px;}
-  .sentbtn:hover{color:var(--dim);}
-  .sentbtn.on{color:#33C39E;font-weight:600;}
-  .sentbtn svg{opacity:0;transition:.15s;}
-  .sentbtn.on svg{opacity:1;}
-  /* grade + style as one identity */
-  .cident{display:flex;align-items:center;gap:9px;flex:1;min-width:0;background:transparent;
-    border:none;padding:0;cursor:pointer;font-family:var(--font);text-align:left;}
-  .cstyles{font-size:13px;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .trycount{flex:1;color:var(--dim);font-size:13px;}
+  .trybtn,.sendbtn,.undo-try{font:inherit;font-size:13px;min-height:44px;cursor:pointer;}
+  .trybtn,.sendbtn{border:1px solid var(--line);border-radius:9px;padding:0 14px;background:var(--raise);color:var(--chalk);}
+  .sendbtn[aria-pressed=true]{color:#75D9B9;}
+  .undo-try{border:0;background:none;color:var(--dim);min-width:44px;}
+  .cstyles{font-size:13px;color:var(--dim);overflow-wrap:anywhere;}
   /* Text toggles, not filled pills. A row of solid white capsules dominated
      the screen; selection reads well enough as weight plus a hairline. */
   .chip{border:none;background:transparent;color:var(--muted);padding:4px 1px;font-size:13px;
@@ -146,7 +132,6 @@
   .styleadd::placeholder{color:var(--muted);}
   .styleadd:focus{border-bottom-color:var(--line);width:110px;}
   .prompts{display:flex;flex-wrap:wrap;gap:5px 15px;margin-top:12px;}
-  .attlbl{font-family:var(--mono);font-size:11px;color:var(--muted);flex:none;}
 
   /* weekly plan strip */
   /* Collapsed, the plan is a quiet one-line caption — no box. It only becomes
@@ -168,14 +153,8 @@
   .planin{flex:1;background:transparent;border:none;color:var(--chalk);font-family:var(--font);font-size:16px;outline:none;padding:2px 0;min-width:0;}
   .planin::placeholder{color:var(--muted);}
 
-  /* unsaved-changes bar */
-  .savebar{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:9px;flex-wrap:wrap;
-    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;
-    margin-top:14px;margin-bottom:calc(4px + env(safe-area-inset-bottom));box-shadow:0 8px 26px rgba(0,0,0,.5);}
-  .savebar .msg{font-family:var(--mono);font-size:11px;color:#E7C13B;letter-spacing:.06em;flex:1;min-width:96px;display:flex;align-items:center;gap:7px;}
-  .savedot{width:7px;height:7px;border-radius:50%;background:#E7C13B;flex:none;}
-  .draftnote{font-family:var(--mono);font-size:11px;color:var(--muted);margin:-6px 2px 12px;}
-  /* transient "Saved" confirmation */
+  .finish-session{display:block;width:100%;margin-top:20px;min-height:44px;}
+  /* Transient confirmation after finishing a session. */
   .toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom));z-index:50;
     display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
     background:rgba(51,195,158,.14);border:1px solid rgba(51,195,158,.42);color:#33C39E;
@@ -577,12 +556,8 @@ function migrate(){
 }
 migrate();
 
-/* ---------- session accessors ----------
-   Edits do NOT go straight into `sessions`. They go into a per-date draft, and
-   only land when Save is pressed — so a stray tap is discardable. Drafts are
-   themselves persisted, so staging cannot cost you work either: close the tab
-   mid-session and the unsaved draft is still there next time.
-   Drafts are keyed by date, so switching days never silently drops one. */
+/* Edits autosave to a draft for the selected date. Finishing publishes that
+   draft to history. Climb and Train share the same draft. */
 var drafts = load('crux:drafts', null) || {};
 function persistDrafts(){ save('crux:drafts', drafts); }
 function cloneOf(o){ return JSON.parse(JSON.stringify(o)); }
@@ -623,7 +598,10 @@ function editable(){
   }
   return drafts[curDate];
 }
-function touch(){ persistDrafts(); }
+function touch(){
+  persistDrafts();
+  if(finishButtonEl) finishButtonEl.disabled = !isDirty(curDate);
+}
 
 function isEmptySession(s){
   return !(s.boulders||[]).length && !(s.routes||[]).length && !(s.exercises||[]).length
@@ -640,7 +618,7 @@ function isDirty(date){
   if(dr.append) return !isEmptySession(dr);        /* a fresh post-save entry */
   return sessionShape(dr) !== sessionShape(findSession(date));
 }
-function saveDraftSession(){
+function finishSession(){
   var d=curDate, dr=drafts[d], i, at=-1, cur;
   if(!dr) return;
   for(i=0;i<sessions.length;i++) if(sessions[i].date===d){ at=i; break; }
@@ -666,9 +644,8 @@ function saveDraftSession(){
   activeClimb={ boulder:null, route:null };
   justSaved=d;                       /* blanks the logging pages for the next entry */
   commit(); renderView();
-  toast('Saved');                    /* the page blanks on save — confirm it landed */
+  toast('Session finished');
 }
-function discardDraftSession(){ delete drafts[curDate]; persistDrafts(); renderView(); }
 
 function commit(){
   sessions=sessions.filter(function(s){ return !isEmptySession(s); });
@@ -676,16 +653,13 @@ function commit(){
   saveSessions();
 }
 
-/* Shown on both Climb and Train — one draft per day, so one bar serves both.
-   Always in the DOM and toggled by display, never conditionally rendered: text
-   fields call refreshSaveBar() on input, and a re-render there would blur the
-   field and drop the caret mid-word. */
-var saveBarEl=null, draftNoteEl=null;
+/* Update the action in place while a text field has focus. */
+var finishButtonEl=null;
 
 /* The rose picker repaints in place and must never call renderView(): that
    wipes viewHost, so a wedge tapped while a weight field is focused would
    destroy the input, drop focus and dismiss the iOS keyboard mid-entry.
-   Same reasoning as planBody and refreshSaveBar. */
+   This preserves focus while editing the training plan. */
 var roseHost=null, roseChips=null, roseOnPick=null, roseOnCardio=null;
 function paintRose(){
   if(!roseHost) return;
@@ -802,24 +776,10 @@ function buildRosePicker(onPick, onCardio){
   paintRose();
   return frag;
 }
-function saveBar(){
-  saveBarEl = h('div',{class:'savebar'},
-    h('span',{class:'msg'}, h('span',{class:'savedot'}), 'UNSAVED'),
-    h('button',{class:'btn ghost sm', onclick:discardDraftSession},'Discard'),
-    h('button',{class:'btn primary sm', onclick:saveDraftSession},'Save session')
-  );
-  saveBarEl.style.display = isDirty(curDate) ? '' : 'none';
-  return saveBarEl;
-}
-function draftNote(){
-  draftNoteEl = h('div',{class:'draftnote'},'DRAFT — not saved yet');
-  draftNoteEl.style.display = isDirty(curDate) ? '' : 'none';
-  return draftNoteEl;
-}
-function refreshSaveBar(){
-  var on = isDirty(curDate);
-  if(saveBarEl) saveBarEl.style.display = on ? '' : 'none';
-  if(draftNoteEl) draftNoteEl.style.display = on ? '' : 'none';
+function finishButton(){
+  finishButtonEl=h('button',{class:'btn primary finish-session', disabled:!isDirty(curDate),
+    onclick:finishSession},'Finish session');
+  return finishButtonEl;
 }
 function sessionsAsc(){
   return sessions.slice().sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:0; });
@@ -965,7 +925,7 @@ function buildClimb(){
     V_GRADES.forEach(function(g){
       picker.appendChild(h('button',{class:'gpill', 'aria-label':'Log a V'+g,
         onclick:function(){
-          var nb={ id:newId(), grade:g, attempts:1, sent:true, tags:pending.boulder.slice() };
+          var nb={ id:newId(), grade:g, attempts:1, sent:false, tags:pending.boulder.slice() };
           editable().boulders.push(nb); activeClimb.boulder=nb.id;
           touch(); renderView();
         }},'V'+g));
@@ -985,7 +945,7 @@ function buildClimb(){
     rcard.appendChild(h('div',{style:{display:'flex',gap:'8px',alignItems:'center',flexWrap:'wrap'}},
       sel,
       h('button',{class:'btn ghost sm', onclick:function(){
-        var nr={ id:newId(), grade:Number(sel.value), attempts:1, sent:true, tags:pending.route.slice() };
+        var nr={ id:newId(), grade:Number(sel.value), attempts:1, sent:false, tags:pending.route.slice() };
         editable().routes.push(nr); activeClimb.route=nr.id;
         touch(); renderView();
       }},'Add route')
@@ -1003,7 +963,7 @@ function buildClimb(){
   var ncard=h('div',{});
   ncard.appendChild(h('label',{class:'noteslabel',htmlFor:'session-notes'},'Session notes'));
   var ta=h('textarea',{class:'inp', id:'session-notes', value:(s&&s.notes)||'',
-    oninput:function(e){ editable().notes=e.target.value; touch(); refreshSaveBar(); }});
+    oninput:function(e){ editable().notes=e.target.value; touch(); }});
   ncard.appendChild(ta);
 
   /* Optional scaffolds. Tapping one appends a labelled line — a session with
@@ -1019,7 +979,7 @@ function buildClimb(){
       }
       var sep = (!cur || /\n$/.test(cur)) ? '' : '\n';
       ta.value = cur + sep + p + ': ';
-      editable().notes=ta.value; touch(); refreshSaveBar();
+      editable().notes=ta.value; touch();
       ta.focus();
       try{ ta.setSelectionRange(ta.value.length, ta.value.length); }catch(e){}
     }}, p));
@@ -1027,7 +987,7 @@ function buildClimb(){
   ncard.appendChild(prow);
   wrap.appendChild(ncard);
 
-  wrap.appendChild(saveBar());
+  wrap.appendChild(finishButton());
   return wrap;
 }
 
@@ -1043,45 +1003,38 @@ function climbRow(item, kind, label, color){
   var row=h('div',{class:'climb'});
   var top=h('div',{class:'climbtop'});
 
-  /* Read-only. Style is chosen once in the STYLE row above the grades — it is
-     not re-editable per climb, so a logged entry has nothing to tap. */
-  top.appendChild(h('span',{class:'cident'},
-    h('span',{class:'cg', style:{background:color}}, label),
-    (item.tags.length ? h('span',{class:'cstyles'}, item.tags.join(', ')) : null)
-  ));
-
-  row.appendChild(top);
-
-  /* Controls sit on their own line: identity + tries + stepper + sent +
-     delete cannot share a 375px row without crushing the style names. */
-  var ctl=h('div',{class:'climbctl'});
-  var val=h('span',{class:'val'}, String(item.attempts));
-  ctl.appendChild(h('span',{class:'attlbl'},'TRIES'));
-  ctl.appendChild(h('div',{class:'stepper'},
-    h('button',{'aria-label':'One fewer attempt', onclick:function(){
-      var it=live(); if(!it) return;
-      it.attempts=Math.max(1,it.attempts-1); val.textContent=it.attempts; touch(); refreshSaveBar();
-    }}, ic('minus',14)),
-    val,
-    h('button',{'aria-label':'One more attempt', onclick:function(){
-      var it=live(); if(!it) return;
-      it.attempts=it.attempts+1; val.textContent=it.attempts; touch(); refreshSaveBar();
-    }}, ic('plus',14))
-  ));
-
-  ctl.appendChild(h('button',{class:'sentbtn'+(item.sent?' on':''), 'aria-pressed':String(!!item.sent),
-    onclick:function(){ var it=live(); if(!it) return; it.sent=!it.sent; touch(); renderView(); }},
-    ic('check',13), item.sent?'Sent':'Project'));
-
-  ctl.appendChild(h('button',{class:'del', 'aria-label':'Remove '+label, onclick:function(){
+  top.appendChild(h('span',{class:'cg', style:{background:color}}, label));
+  if(item.tags.length) top.appendChild(h('span',{class:'cstyles'}, item.tags.join(', ')));
+  top.appendChild(h('button',{class:'del', 'aria-label':'Remove '+label, onclick:function(){
     var d=editable();
     var arr = kind==='boulder' ? d.boulders : d.routes, i;
     for(i=0;i<arr.length;i++) if(arr[i].id===item.id){ arr.splice(i,1); break; }
     touch(); renderView();
   }}, ic('x',16)));
-  row.appendChild(ctl);
+  row.appendChild(top);
 
-
+  var count=h('span',{class:'trycount','aria-live':'polite'});
+  var fewer=h('button',{class:'undo-try','aria-label':'One fewer attempt',
+    onclick:function(){ changeAttempts(-1); }},ic('minus',14));
+  function showAttempts(n){
+    count.textContent=n+(n===1?' try':' tries');
+    fewer.hidden=n<=1;
+  }
+  function changeAttempts(delta){
+    var climb=live(); if(!climb) return;
+    climb.attempts=Math.max(1,climb.attempts+delta);
+    showAttempts(climb.attempts); touch();
+  }
+  showAttempts(item.attempts);
+  var send=h('button',{class:'sendbtn','aria-pressed':String(!!item.sent),onclick:function(){
+    var climb=live(); if(!climb) return;
+    climb.sent=!climb.sent;
+    send.setAttribute('aria-pressed',String(climb.sent));
+    send.textContent=climb.sent?'Sent':'Send';
+    touch();
+  }},item.sent?'Sent':'Send');
+  row.appendChild(h('div',{class:'climbctl'},count,fewer,
+    h('button',{class:'trybtn',onclick:function(){ changeAttempts(1); }},'+ Try'),send));
   return row;
 }
 
@@ -1182,7 +1135,6 @@ function buildTrain(){
   var s=viewOf(curDate);
   wrap.appendChild(dateBar());
   wrap.appendChild(planStrip());
-  wrap.appendChild(draftNote());
 
   /* Rows are appended straight into `list`, so this must exist before the
      picker is built. An empty div costs nothing. */
@@ -1200,7 +1152,7 @@ function buildTrain(){
     editable().exercises.push(item);
     touch();
     list.appendChild(exerciseRow(item));
-    refreshSaveBar(); paintRose();
+    paintRose();
     toast(nm+' added');
   }
   function addEndurance(nm){
@@ -1212,7 +1164,7 @@ function buildTrain(){
     editable().endurance.push(item);
     touch();
     list.appendChild(enduranceRow(item));
-    refreshSaveBar(); paintRose();      /* cardio is a wedge too — keep it in sync */
+    paintRose();      /* cardio is a wedge too — keep it in sync */
     toast(nm+' added');
   }
 
@@ -1224,7 +1176,7 @@ function buildTrain(){
   ((s&&s.exercises)||[]).forEach(function(ex){ list.appendChild(exerciseRow(ex)); });
   wrap.appendChild(list);
 
-  wrap.appendChild(saveBar());
+  wrap.appendChild(finishButton());
   return wrap;
 }
 
@@ -1238,7 +1190,7 @@ function exerciseRow(ex){
   var row=h('div',{class:'ex'});
   row.appendChild(h('div',{class:'extop'},
     h('input',{class:'exname', value:ex.name, placeholder:'Exercise',
-      oninput:function(e){ var x=live(); if(!x) return; x.name=e.target.value; touch(); refreshSaveBar(); }}),
+      oninput:function(e){ var x=live(); if(!x) return; x.name=e.target.value; touch(); }}),
     h('button',{class:'del','aria-label':'Remove exercise', onclick:function(){
       var d=editable(), i;
       for(i=0;i<d.exercises.length;i++) if(d.exercises[i].id===ex.id){ d.exercises.splice(i,1); break; }
@@ -1262,11 +1214,11 @@ function exerciseRow(ex){
     var wIn=h('input',{class:'setin', type:'number', inputMode:'decimal', placeholder:'—',
       value:(st.weight!=null?String(st.weight):''), 'aria-label':'Set '+(i+1)+' weight',
       oninput:function(e){ var x=live(); if(!x||!x.sets[i]) return;
-        var v=e.target.value; x.sets[i].weight = v===''?null:Number(v); touch(); refreshSaveBar(); }});
+        var v=e.target.value; x.sets[i].weight = v===''?null:Number(v); touch(); }});
     var rIn=h('input',{class:'setin', type:'number', inputMode:'numeric', placeholder:'—',
       value:(st.reps!=null?String(st.reps):''), 'aria-label':'Set '+(i+1)+' reps',
       oninput:function(e){ var x=live(); if(!x||!x.sets[i]) return;
-        var v=e.target.value; x.sets[i].reps = v===''?null:Math.round(Number(v)); touch(); refreshSaveBar(); }});
+        var v=e.target.value; x.sets[i].reps = v===''?null:Math.round(Number(v)); touch(); }});
     row.appendChild(h('div',{class:'setrow'},
       h('span',{class:'setn'}, String(i+1)),
       wIn,
@@ -1298,7 +1250,7 @@ function enduranceRow(en){
   var row=h('div',{class:'ex'});
   row.appendChild(h('div',{class:'extop'},
     h('input',{class:'exname', value:en.name, placeholder:'Session',
-      oninput:function(e){ var x=live(); if(!x) return; x.name=e.target.value; touch(); refreshSaveBar(); }}),
+      oninput:function(e){ var x=live(); if(!x) return; x.name=e.target.value; touch(); }}),
     h('button',{class:'del','aria-label':'Remove session', onclick:function(){
       var d=editable(), i;
       for(i=0;i<d.endurance.length;i++) if(d.endurance[i].id===en.id){ d.endurance.splice(i,1); break; }
@@ -1330,7 +1282,7 @@ function enduranceRow(en){
     var inp=h('input',{class:'setin', type:'number', inputMode:f.int?'numeric':'decimal', placeholder:'—',
       value:(en[f.key]!=null?String(en[f.key]):''), 'aria-label':f.label+' in '+f.unit,
       oninput:function(e){ var x=live(); if(!x) return;
-        var v=e.target.value; x[f.key] = v===''?null:(f.int?Math.round(Number(v)):Number(v)); touch(); refreshSaveBar(); refreshPace(); }});
+        var v=e.target.value; x[f.key] = v===''?null:(f.int?Math.round(Number(v)):Number(v)); touch(); refreshPace(); }});
     grid.appendChild(h('label',{class:'endufield'},
       h('span',{class:'endulabel'}, f.label+' · '+f.unit), inp));
   });
@@ -1930,6 +1882,7 @@ function buildData(){
 
 /* ---------- render ---------- */
 function renderView(){
+  finishButtonEl=null;
   viewHost.innerHTML='';
   viewHost.appendChild(
     tab==='climb' ? buildClimb() :

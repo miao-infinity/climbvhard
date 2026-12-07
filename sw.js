@@ -1,5 +1,5 @@
 /* cookie — offline service worker */
-var CACHE = 'cookie-v13';
+var CACHE = 'cookie-v14';
 var ASSETS = [
   './',
   './index.html',

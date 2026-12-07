@@ -46,24 +46,29 @@ class SessionLogTest(unittest.TestCase):
     def button(self, label):
         return self.page.get_by_role("button", name=label, exact=True)
 
-    def test_log_and_save_offline(self):
+    def test_log_and_finish_offline(self):
         self.page.goto(self.url)
         self.page.wait_for_function("!!navigator.serviceWorker.controller")
         self.context.set_offline(True)
         self.page.reload()
         self.button("slab").click()
         self.button("Log a V0").click()
-        self.button("One more attempt").click()
-        self.button("Sent").click()
+        expect(self.page.get_by_text("1 try", exact=True)).to_be_visible()
+        expect(self.button("Send")).to_have_attribute("aria-pressed", "false")
+        self.button("+ Try").click()
         self.page.get_by_label("Session notes").fill("Try the high left foot.")
         self.page.reload()
-        expect(self.button("Project")).to_be_visible()
+        expect(self.button("Send")).to_have_attribute("aria-pressed", "false")
+        expect(self.page.get_by_text("2 tries", exact=True)).to_be_visible()
         expect(self.page.get_by_label("Session notes")).to_have_value("Try the high left foot.")
 
         self.button("Sport").click()
         self.page.get_by_label("Route grade").select_option(label=".10c")
         self.button("Add route").click()
-        self.button("Save session").click()
+        self.button("Send").click()
+        expect(self.page.get_by_text("1 try", exact=True)).to_be_visible()
+        self.button("Finish session").click()
+        expect(self.button("Finish session")).to_be_disabled()
         self.page.reload()
         self.button("Analysis").click()
         self.page.get_by_role("button", name="1 boulder · 1 route · notes", exact=False).click()
@@ -71,7 +76,7 @@ class SessionLogTest(unittest.TestCase):
         for text in ("V0", "project · 2 tries", "slab", ".10c", "sent · 1 try", "Try the high left foot."):
             expect(history.get_by_text(text, exact=True)).to_be_visible()
 
-    def test_legacy_warmup_and_discard(self):
+    def test_edit_legacy_session(self):
         self.page.goto(self.url)
         date = self.page.get_by_label("Session date").input_value()
         self.page.evaluate("""date => {
@@ -83,7 +88,31 @@ class SessionLogTest(unittest.TestCase):
         self.page.reload()
         expect(self.page.locator(".climb .cg")).to_have_text(["V1", "V12"])
         self.button("Log a V2").click()
-        self.button("Discard").click()
+        expect(self.button("Sent")).to_have_count(2)
+        self.button("Remove V2").click()
+        expect(self.button("Finish session")).to_be_disabled()
         self.page.reload()
         expect(self.page.locator(".climb .cg")).to_have_text(["V1", "V12"])
         expect(self.page.get_by_label("Session notes")).to_have_value("Original notes")
+
+    def test_notes_only_draft_on_small_phone(self):
+        self.page.set_viewport_size({"width": 320, "height": 640})
+        self.page.goto(self.url)
+        notes = self.page.get_by_label("Session notes")
+        finish = self.button("Finish session")
+        expect(finish).to_be_disabled()
+        notes.fill("Practice silent feet.")
+        expect(notes).to_be_focused()
+        expect(finish).to_have_count(1)
+        expect(finish).to_be_enabled()
+        expect(finish).to_have_css("position", "static")
+        box = notes.bounding_box()
+        self.assertGreaterEqual(finish.bounding_box()["y"], box["y"] + box["height"])
+        self.button("Train").click()
+        self.page.reload()
+        expect(notes).to_have_value("Practice silent feet.")
+        self.button("Train").click()
+        finish.click()
+        self.button("Analysis").click()
+        self.page.get_by_role("button", name="notes", exact=False).click()
+        expect(self.page.get_by_text("Practice silent feet.", exact=True)).to_be_visible()
