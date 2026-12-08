@@ -328,7 +328,7 @@
     .tab svg{width:13px;height:13px;}
   }
   .top{max-width:1040px;padding:calc(12px + env(safe-area-inset-top)) 20px 10px;gap:12px;}
-  .brand,.data-link,.disctab,.notes-panel .noteslabel{display:inline-flex;align-items:center;gap:8px;}
+  .brand,.data-link,.disctab{display:inline-flex;align-items:center;gap:8px;}
   .brand{font:700 22px/1 var(--serif);letter-spacing:-.06em;}
   .mark{background:var(--accent);color:white;padding:6px;border-radius:10px;}
   .data-link{background:none;border:0;color:var(--dim);font:600 13px var(--font);min-height:44px;cursor:pointer;}
@@ -356,7 +356,7 @@
   .disctab{font-size:14px;line-height:1.2;padding:8px 12px;border-radius:7px;min-height:38px;}
   .disctab.on{background:var(--accent);color:white;}
   .disctab.on::after{display:none;}
-  .picker-label,.notes-panel .noteslabel{font-size:16px;font-weight:650;margin:0 0 10px;}
+  .picker-label{font-size:16px;font-weight:650;margin:0 0 10px;}
   .gpill{border-radius:7px;border-bottom-width:3px;background:#f7f8f0;color:var(--chalk);}
   .gpill:active,.trybtn:active,.btn:active{transform:translateY(1px);}
   .style-picks{margin:10px 0 0;gap:4px 8px;}
@@ -365,7 +365,31 @@
   .logsection{margin:0;padding:0;border:0;}
   .logsection .climb{margin-top:10px;border:0;border-top:1px solid var(--line);}
   .trybtn{background:var(--accent);border-color:var(--accent);color:white;}
-  .notes-panel .inp{background:#fafbf4;min-height:100px;}
+  .note-preview{width:100%;text-align:left;background:none;border:0;padding:0 0 12px;cursor:pointer;color:var(--chalk);}
+  .note-preview-title{display:flex;gap:8px;align-items:center;font:650 16px var(--font);}
+  .note-preview-title .arrow{margin-left:auto;color:var(--muted);}
+  .note-excerpt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+    white-space:pre-line;overflow-wrap:anywhere;font:17px/1.5 var(--serif);margin-top:8px;}
+  .note-excerpt.empty{color:var(--muted);}
+  .app.note-open{padding-bottom:0;background:var(--panel);min-height:100vh;}
+  .note-open>.top{display:none;}
+  .note-page{max-width:42rem;margin:auto;padding:0 clamp(18px,5vw,40px) 16vh;}
+  .note-toolbar{position:sticky;top:0;z-index:1;background:var(--panel);display:flex;align-items:center;
+    justify-content:space-between;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line);}
+  .note-back{border:0;background:none;color:var(--accent);font:600 14px var(--font);padding:0 6px 0 0;min-height:48px;cursor:pointer;}
+  .note-toolbar time{color:var(--muted);font-size:13px;}
+  .note-page h1{margin:clamp(24px,6vh,54px) 0 10px;font:600 clamp(30px,5vw,40px)/1.1 var(--serif);letter-spacing:-.04em;}
+  .note-page .note-prompts{margin-bottom:10px;}
+  .note-paper{position:relative;min-height:52vh;}
+  /* The invisible copy sets the page height at the current line wrapping.
+     The textarea keeps native selection, undo and keyboard behaviour. */
+  .note-paper::after,.note-paper textarea{display:block;width:100%;margin:0;padding:4px 0 1em;border:0;
+    font:18px/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;}
+  .note-paper::after{content:attr(data-note) ' ';visibility:hidden;}
+  .note-paper textarea{position:absolute;inset:0;height:100%;resize:none;overflow:hidden;background:transparent;color:var(--chalk);}
+  .note-paper textarea:focus{outline:none;}
+  .note-paper textarea::placeholder{color:var(--muted);}
+
   .note-prompts summary{min-height:40px;padding:10px 0;cursor:pointer;color:var(--dim);font-size:13px;}
   .prompts{margin-top:0;}
   .finish-session{margin-top:8px;}
@@ -382,7 +406,6 @@
     .session-layout{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;}
     .log-panel,.notes-panel{padding:20px;}
     .session-layout .grades{grid-template-columns:repeat(5,minmax(0,1fr));}
-    .notes-panel .inp{min-height:138px;}
   }
   @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
   .photo-editor{margin:10px 0 16px;}
@@ -1209,14 +1232,51 @@ function buildClimb(){
     logging.appendChild(rcard);
   }
 
-  /* One notes field per day, shown on both sub-pages — the diary belongs to
-     the session, not to whichever discipline you happened to open. */
-  var ncard=h('section',{class:'notes-panel'});
-  ncard.appendChild(h('label',{class:'noteslabel',htmlFor:'session-notes'},ic('book',17),'Session notes'));
-  var ta=h('textarea',{class:'inp', id:'session-notes', placeholder:'What clicked today?', value:(s&&s.notes)||'',
-    oninput:function(e){ editable().notes=e.target.value; touch(); }});
-  ncard.appendChild(ta);
+  var text=(s&&s.notes)||'';
+  var ncard=h('section',{class:'notes-panel'},
+    h('button',{class:'note-preview','aria-label':'Open session notes',onclick:openSessionNote},
+      h('span',{class:'note-preview-title'},ic('book',17),'Session notes',h('span',{class:'arrow','aria-hidden':'true'},'↗')),
+      h('span',{class:'note-excerpt'+(text.trim()?'':' empty')},text.trim()||'Write a note…')),
+    finishButton());
+  layout.appendChild(ncard);
+  return wrap;
+}
 
+/* A dated URL keeps the writing page open across reloads and supports browser Back. */
+var sessionScroll=0;
+function openSessionNote(){
+  history.pushState({fromSession:true,scroll:window.scrollY,append:justSaved===curDate},'','#note/'+curDate);
+  syncNoteRoute(true);
+}
+function syncNoteRoute(focusEditor){
+  var date=location.hash.slice(6);
+  if(location.hash.startsWith('#note/') && isDateStr(date)){
+    curDate=date;
+    sessionScroll=(history.state&&history.state.scroll)||0;
+    if(history.state&&history.state.append) justSaved=date;
+    tab='note'; renderView(); window.scrollTo(0,0);
+    if(focusEditor) document.getElementById('session-notes').focus({preventScroll:true});
+  } else if(tab==='note'){
+    navigate('climb');
+    window.scrollTo(0,sessionScroll);
+    document.querySelector('.note-preview').focus({preventScroll:true});
+  }
+}
+function backToSession(){
+  if(history.state&&history.state.fromSession){ history.back(); return; }
+  history.replaceState(null,'',location.pathname+location.search);
+  syncNoteRoute(false);
+}
+function buildSessionNote(){
+  var s=viewOf(curDate), text=(s&&s.notes)||'';
+  var paper=h('div',{class:'note-paper','data-note':text});
+  var ta=h('textarea',{id:'session-notes','aria-label':'Session notes',rows:1,
+    placeholder:'What clicked today?',value:text,oninput:saveText});
+  function saveText(){
+    paper.dataset.note=ta.value;
+    editable().notes=ta.value; touch();
+  }
+  paper.appendChild(ta);
   /* Optional scaffolds. Tapping one appends a labelled line — a session with
      no send still has a highlight, a lesson and a next experiment in it. */
   var prow=h('div',{class:'prompts'});
@@ -1230,14 +1290,17 @@ function buildClimb(){
       }
       var sep = (!cur || /\n$/.test(cur)) ? '' : '\n';
       ta.value = cur + sep + p + ': ';
-      editable().notes=ta.value; touch();
+      saveText();
       ta.focus();
       try{ ta.setSelectionRange(ta.value.length, ta.value.length); }catch(e){}
     }}, p));
   });
-  ncard.appendChild(h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow));
-  ncard.appendChild(finishButton()); layout.appendChild(ncard);
-  return wrap;
+  return h('main',{class:'note-page'},
+    h('div',{class:'note-toolbar'},h('button',{class:'note-back',onclick:backToSession},'‹ Back to session'),
+      h('time',{dateTime:curDate},fmtDate(curDate))),
+    h('h1',{},'Session notes'),
+    h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow),
+    paper);
 }
 
 function climbRow(item, kind, label, color, previous){
@@ -2184,8 +2247,9 @@ function renderView(){
   finishButtonEl=null;
   climbPhotos.releasePreviews(viewHost);
   viewHost.innerHTML='';
+  document.getElementById('app').classList.toggle('note-open',tab==='note');
   viewHost.appendChild(
-    tab==='climb' ? buildClimb() :
+    tab==='note' ? buildSessionNote() : tab==='climb' ? buildClimb() :
     tab==='train' ? buildTrain() :
     tab==='journal' ? (reviewWeek ? buildWeeklyReview() : buildJournal()) :
     tab==='projects' ? buildProjects() : buildData()
@@ -2208,7 +2272,10 @@ function mount(){
   app.appendChild(buildHeader());
   viewHost=h('div',{}); app.appendChild(viewHost);
   toastEl=h('div',{class:'toast', role:'status', 'aria-live':'polite'}); app.appendChild(toastEl);
-  renderTabs(); renderView();
+  renderTabs();
+  if(location.hash.startsWith('#note/') && isDateStr(location.hash.slice(6))) syncNoteRoute(false);
+  else renderView();
+  window.addEventListener('popstate',function(){ syncNoteRoute(false); });
   if('serviceWorker' in navigator){
     var register=function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); };
     if(document.readyState==='complete') register();
