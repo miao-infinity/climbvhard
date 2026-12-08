@@ -1,3 +1,4 @@
+import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -180,6 +181,86 @@ class SessionLogTest(unittest.TestCase):
         self.page.get_by_text("Blue arete", exact=True).click()
         expect(self.page.get_by_label("Beta note")).to_have_value("High left foot")
         expect(self.page.locator(".trycount")).to_have_text("2 tries")
+
+    def test_climb_photo_offline_recall_and_backup(self):
+        self.page.goto(self.url)
+        self.page.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        self.page.reload()
+        date = self.page.get_by_label("Session date")
+        date.fill("2025-01-10")
+        self.button("Sport").click()
+        self.button("Add route").click()
+        self.page.get_by_text("Name & beta", exact=True).click()
+        self.page.get_by_label("Beta note").fill("Look for the pocket.")
+        picker = self.page.get_by_label("Climb photo", exact=True)
+        picker.set_input_files({"name": "broken.jpg", "mimeType": "image/jpeg", "buffer": b"bad"})
+        expect(self.page.get_by_role("status").filter(has_text="Couldn’t save")).to_be_visible()
+        photo = Path(__file__).resolve().parents[1] / "alpine-ridge.jpg"
+        picker.set_input_files(photo)
+        expect(self.button("Replace photo")).to_be_visible()
+        route = self.page.locator(".cg").inner_text()
+        self.page.reload()
+        date.fill("2025-01-10")
+        self.page.get_by_text("Name & beta", exact=True).click()
+        expect(self.button("Replace photo")).to_be_visible()
+        self.button("Finish session").click()
+        self.button("Journal").click()
+        self.button(route + " climb").click()
+        self.button("Enlarge climb photo").click()
+        expect(self.page.get_by_role("dialog").get_by_role("img")).to_be_visible()
+        self.button("Close").click()
+        expect(self.page.get_by_text("Look for the pocket.", exact=True)).to_be_visible()
+
+        self.button("Climb").click()
+        date.fill("2025-01-11")
+        recall = self.page.locator(".project-pick").filter(has_text=route + " climb")
+        expect(recall.locator("img")).to_be_visible()
+        recall.click()
+        expect(self.page.get_by_label("Beta note")).to_have_value("Look for the pocket.")
+        expect(self.button("Replace photo")).to_be_visible()
+        self.page.get_by_label("Climb name").fill("Pocket wall")
+        self.button("Finish session").click()
+
+        self.button("Data").click()
+        with self.page.expect_download() as download:
+            self.button("Export").click()
+        backup = download.value.path()
+        data = json.loads(Path(backup).read_text())
+        self.assertEqual(len(data["photos"]), 1)
+        self.assertTrue(next(iter(data["photos"].values())).startswith("data:image/jpeg;base64,"))
+        self.button("Reset all data").click()
+        self.button("Tap again to erase everything").click()
+        expect(self.page.get_by_text("All data erased.")).to_be_visible()
+        self.page.locator("input[type=file]").set_input_files(backup)
+        expect(self.page.get_by_text("Imported 2 sessions", exact=False)).to_be_visible()
+        self.button("Projects").click()
+        self.page.get_by_role("button", name=route + " Pocket wall").click()
+        self.page.wait_for_function("document.querySelector('.beta-image')?.naturalWidth > 0")
+        self.button("Remove photo").click()
+        expect(self.button("Add photo")).to_be_visible()
+        self.page.reload()
+        self.button("Projects").click()
+        self.page.get_by_role("button", name=route + " Pocket wall").click()
+        expect(self.button("Add photo")).to_be_visible()
+
+    def test_same_grade_photos_are_independent(self):
+        self.page.goto(self.url)
+        self.button("Log a V3").click()
+        self.button("Log a V3").click()
+        rows = self.page.locator(".climb")
+        for row in rows.all():
+            row.get_by_text("Name & beta", exact=True).click()
+            row.get_by_label("Climb name").fill("Overhang")
+        photo = Path(__file__).resolve().parents[1] / "alpine-ridge.jpg"
+        rows.first.get_by_label("Climb photo").set_input_files(photo)
+        expect(rows.first.get_by_role("button", name="Replace photo")).to_be_visible()
+        expect(rows.last.get_by_role("button", name="Add photo")).to_be_visible()
+        self.button("Finish session").click()
+        self.button("Projects").click()
+        projects = self.page.locator(".project-pick").filter(has_text="Overhang")
+        expect(projects).to_have_count(2)
+        expect(projects.locator("img")).to_have_count(1)
 
     def test_project_notebook_and_session_pin(self):
         self.page.goto(self.url)

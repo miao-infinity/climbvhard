@@ -1,8 +1,9 @@
 /* cookie — offline service worker */
-var CACHE = 'cookie-v18';
+var CACHE = 'cookie-v19';
 var ASSETS = [
   './',
   './index.html',
+  './climb-photos.js',
   './alpine-ridge.jpg',
   './manifest.webmanifest',
   './icon-192.png',

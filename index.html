@@ -385,10 +385,23 @@
     .notes-panel .inp{min-height:138px;}
   }
   @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
+  .photo-editor{margin:10px 0 16px;}
+  .photo-actions,.photo-action{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .photo-actions .chip{min-height:40px;}
+  .photo-action{background:var(--raise);border-radius:7px;padding:6px 11px;color:var(--accent);}
+  .photo-status{font-size:13px;color:var(--dim);}
+  .photo-open{display:block;border:0;background:var(--raise);padding:0;border-radius:10px;overflow:hidden;cursor:zoom-in;margin:0 0 6px;}
+  .beta-image{display:block;max-width:100%;width:auto;max-height:320px;object-fit:contain;}
+  .photo-thumb{width:44px;height:44px;flex:none;object-fit:cover;border-radius:6px;background:var(--raise);}
+  .photo-viewer{max-width:96vw;max-height:95dvh;border:0;border-radius:12px;padding:10px;background:var(--panel);color:var(--chalk);}
+  .photo-viewer::backdrop{background:rgba(13,30,20,.84);}
+  .photo-viewer button{display:block;margin:0 0 8px auto;min-height:40px;}
+  .photo-viewer img{display:block;max-width:100%;max-height:calc(92dvh - 70px);object-fit:contain;}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<script src="./climb-photos.js"></script>
 <script>
 "use strict";
 
@@ -463,6 +476,7 @@ var ICONS={
   minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/>',
   mountain:'<path d="M8 3l4 8 5-5 5 11H2L8 3z"/>',
   dumbbell:'<path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/>',
   trend:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
@@ -705,6 +719,7 @@ function finishSession(){
   if(!dr) return;
   for(i=0;i<sessions.length;i++) if(sessions[i].date===d){ at=i; break; }
 
+  var oldPhotos=photoKeysFor(at>=0?[sessions[at]]:[]);
   if(dr.append && at>=0){
     /* Second save on a day that is already recorded: add to it, never replace,
        so the earlier entries survive. */
@@ -725,7 +740,7 @@ function finishSession(){
   delete drafts[d]; persistDrafts();
   activeClimb={ boulder:null, route:null };
   justSaved=d;                       /* blanks the logging pages for the next entry */
-  commit(); renderView();
+  commit(); removeUnusedPhotos(oldPhotos); renderView();
   toast('Session finished');
 }
 
@@ -1001,6 +1016,24 @@ function planBody(curDow, headEl){
 /* ---------- climb view ---------- */
 // The original entry ID identifies a project. Each return visit gets its own
 // entry ID so names can change and two problems can share the same name.
+function photoKey(kind,climb){ return kind+'/'+(climb.projectId||climb.id); }
+function photoKeysFor(days){
+  var keys=new Set();
+  days.forEach(function(s){
+    (s.boulders||[]).forEach(function(c){ keys.add(photoKey('boulder',c)); });
+    (s.routes||[]).forEach(function(c){ keys.add(photoKey('route',c)); });
+  });
+  return keys;
+}
+function removeUnusedPhotos(candidates){
+  var used=photoKeysFor(sessions.concat(Object.values(drafts)));
+  candidates.forEach(function(key){
+    if(!used.has(key)) climbPhotos.remove(key).catch(function(){ toast('Couldn’t remove climb photo'); });
+  });
+}
+function climbTitle(kind, climb){
+  return (climb.name||'').trim() || (kind==='boulder'?'V'+climb.grade:SPORT[climb.grade])+' climb';
+}
 function projectIndex(until,includeDay){
   var projects=new Map();
   sessionsAsc().reverse().forEach(function(session){
@@ -1008,9 +1041,9 @@ function projectIndex(until,includeDay){
     ['boulder','route'].forEach(function(kind){
       var entries=kind==='boulder'?session.boulders:session.routes;
       (entries||[]).slice().reverse().forEach(function(climb){
-        if(!(climb.name||'').trim()) return;
         var id=climb.projectId||climb.id;
         var key=kind+'/'+id;
+        if(!(climb.name||'').trim() && !climbPhotos.has(key)) return;
         if(!projects.has(key)) projects.set(key,{key:key,id:id,kind:kind,latest:climb,visits:[]});
         projects.get(key).visits.push({climb:climb,date:session.date});
       });
@@ -1053,7 +1086,7 @@ function appendClimbs(card, kind, session, prior){
     if(curDate===todayStr() && project.key===pinnedProject) return;
     if(!count) list.appendChild(h('h2',{},'Recent projects'));
     var button=h('button',{class:'project-pick',onclick:function(){ logProjectTry(project); }},
-      h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},project.latest.name),ic('plus',14));
+      climbPhotos.preview(project.key,'',true),h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},climbTitle(project.kind,project.latest)),ic('plus',14));
     (count<3?list:more).appendChild(button);
     count++;
   });
@@ -1075,17 +1108,18 @@ function buildProjects(){
   var selected=projects.get(openProject);
   if(!selected){
     wrap.appendChild(h('h1',{class:'sessiontitle'},'Projects'));
-    if(!projects.size) wrap.appendChild(h('p',{class:'hint'},'Give a climb a name under Name & beta, then finish the session to start its project page.'));
+    if(!projects.size) wrap.appendChild(h('p',{class:'hint'},'Give a climb a name or add a photo under Name & beta, then finish the session to start its project page.'));
     projects.forEach(function(project){
       wrap.appendChild(h('button',{class:'project-pick',onclick:function(){showProject(project.key);}},
-        h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},project.latest.name),
+        climbPhotos.preview(project.key,'',true),h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},climbTitle(project.kind,project.latest)),
         h('span',{class:'grade'},project.key===pinnedProject?'Pinned':fmtShort(project.visits[0].date))));
     });
     return wrap;
   }
   wrap.appendChild(h('button',{class:'chip',onclick:function(){navigate('projects');}},'‹ All projects'));
-  wrap.appendChild(h('h1',{class:'sessiontitle project-heading'},selected.latest.name));
+  wrap.appendChild(h('h1',{class:'sessiontitle project-heading'},climbTitle(selected.kind,selected.latest)));
   wrap.appendChild(h('div',{class:'hint'},(selected.kind==='boulder'?'Boulder':'Sport')+' · '+projectGrade(selected)));
+  wrap.appendChild(climbPhotos.editor(selected.key,'Photo of '+climbTitle(selected.kind,selected.latest)));
   wrap.appendChild(h('label',{class:'noteslabel',htmlFor:'next-note'},'Next time'));
   wrap.appendChild(h('textarea',{id:'next-note',class:'inp',maxLength:500,value:nextNotes[selected.key]||'',
     placeholder:'What will you try on the next visit?',oninput:function(e){
@@ -1124,7 +1158,7 @@ function buildClimb(){
       wrap.appendChild(h('section',{class:'pinned-project'},
         h('div',{class:'lbl first'},'Pinned project'),
         h('button',{class:'project-link', onclick:function(){showProject(pinned.key);}},
-          projectGrade(pinned)+' · '+pinned.latest.name),
+          climbPhotos.preview(pinned.key,'',true),projectGrade(pinned)+' · '+climbTitle(pinned.kind,pinned.latest)),
         nextNotes[pinned.key] ? h('p',{class:'project-note'},nextNotes[pinned.key]) : null,
         h('button',{class:'btn ghost sm',onclick:function(){logProjectTry(pinned);}},'Log a try')));
     }
@@ -1224,7 +1258,7 @@ function climbRow(item, kind, label, color, previous){
     var d=editable();
     var arr = kind==='boulder' ? d.boulders : d.routes, i;
     for(i=0;i<arr.length;i++) if(arr[i].id===item.id){ arr.splice(i,1); break; }
-    touch(); renderView();
+    touch(); removeUnusedPhotos([photoKey(kind,item)]); renderView();
   }}, ic('x',16)));
   row.appendChild(top);
 
@@ -1238,8 +1272,10 @@ function climbRow(item, kind, label, color, previous){
         touch();
       }}));
   }
-  row.appendChild(h('details',{class:'project-details'},summary,
-    field('Climb name','input','name',80),field('Beta note','textarea','beta',500)));
+  var key=photoKey(kind,item);
+  row.appendChild(h('details',{class:'project-details',open:!!previous && climbPhotos.has(key)},summary,
+    field('Climb name','input','name',80),field('Beta note','textarea','beta',500),
+    climbPhotos.editor(key,'Photo of '+climbTitle(kind,item))));
   if(previous){
     var last=previous.climb;
     row.appendChild(h('div',{class:'last-climb'},
@@ -1883,11 +1919,11 @@ function sessionCard(s){
   var linked=new Set();
   function linkClimb(kind,climb){
     var key=kind+'/'+(climb.projectId||climb.id);
-    if(!(climb.name||'').trim() || linked.has(key)) return;
+    if((!(climb.name||'').trim() && !climbPhotos.has(key)) || linked.has(key)) return;
     linked.add(key);
     links.appendChild(h('button',{class:'project-link',onclick:function(){
       showProject(key); window.scrollTo(0,0);
-    }},climb.name));
+    }},climbTitle(kind,climb)));
   }
   (s.boulders||[]).forEach(function(c){linkClimb('boulder',c);});
   (s.routes||[]).forEach(function(c){linkClimb('route',c);});
@@ -1944,9 +1980,10 @@ function sessionCard(s){
   body.appendChild(h('button',{class:'chip',onclick:function(){journalMode(weekStart(s.date));}},'Review this week'));
   body.appendChild(h('div',{class:'foot'},
     h('button',{class:'reset', onclick:function(){
+      var removed=photoKeysFor([s].concat(drafts[s.date]||[]));
       sessions=sessions.filter(function(x){ return x.id!==s.id; });
       delete drafts[s.date]; persistDrafts();      /* no orphan draft resurrecting it */
-      commit(); renderView();
+      commit(); removeUnusedPhotos(removed); renderView();
     }}, ic('trash',13),'Delete this session')
   ));
   details.appendChild(body); card.appendChild(details);
@@ -1954,9 +1991,11 @@ function sessionCard(s){
 }
 
 /* ---------- backup / restore ---------- */
-function exportData(){
+async function exportData(){
   var payload={ app:'crux', schema:SCHEMA, exported:new Date().toISOString(),
     sessions:sessions, tags:tags, plan:plan, presets:exPresets, nextNotes:nextNotes, pinnedProject:pinnedProject };
+  try { payload.photos=await climbPhotos.backup(photoKeysFor(sessions)); }
+  catch(e){ dataMsg={text:'Couldn’t read climb photos for this backup. Try again.',ok:false}; renderView(); return; }
   var url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
   var a=h('a',{href:url, download:'crux-backup-'+todayStr()+'.json'});
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -2012,18 +2051,20 @@ function normalizeSession(s){
 function importData(file){
   var reader=new FileReader();
   reader.onerror=function(){ dataMsg={ text:"Couldn't read that file.", ok:false }; renderView(); };
-  reader.onload=function(){
+  reader.onload=async function(){
     var data;
     try{ data=JSON.parse(reader.result); }
     catch(e){ dataMsg={ text:'That file is not valid JSON.', ok:false }; renderView(); return; }
     if(!data || typeof data!=='object' || !Array.isArray(data.sessions)){
       dataMsg={ text:"That doesn't look like a Cookie backup.", ok:false }; renderView(); return;
     }
+    var imported=data.sessions.map(normalizeSession);
+    try { await climbPhotos.restore(data.photos,photoKeysFor(imported.filter(Boolean))); }
+    catch(e){ dataMsg={text:'Couldn’t restore the climb photos. Check the backup and available storage.',ok:false}; renderView(); return; }
     var seen={}; sessions.forEach(function(s){ seen[s.id]=true; });
     var byDate={}; sessions.forEach(function(s){ byDate[s.date]=s; });
     var added=0, merged=0, skipped=0;
-    data.sessions.forEach(function(raw){
-      var s=normalizeSession(raw);
+    imported.forEach(function(s){
       if(!s){ skipped++; return; }
       if(seen[s.id]){ skipped++; return; }
       var existing=byDate[s.date];
@@ -2080,7 +2121,7 @@ function buildData(){
   /* Backup */
   var card=h('div',{class:'card'});
   card.appendChild(h('div',{class:'lbl first'},'Backup'));
-  card.appendChild(h('p',{class:'sub'},'Your log lives only on this device. Export here, then import it on another device to move it across.'));
+  card.appendChild(h('p',{class:'sub'},'Your log and climb photos live on this device. Export finished sessions and their photos to back them up or move them to another device.'));
   var picker=h('input',{type:'file', accept:'application/json,.json', style:{display:'none'},
     onchange:function(e){ var f=e.target.files&&e.target.files[0]; if(f) importData(f); e.target.value=''; }});
   card.appendChild(h('div',{class:'datarow'},
@@ -2103,8 +2144,10 @@ function buildData(){
   card2.appendChild(drow('Runs & hikes', nx));
   card2.appendChild(drow('Exercises', ne));
   card2.appendChild(h('div',{class:'foot'},
-    h('button',{class:'reset', onclick:function(){
+    h('button',{class:'reset', onclick:async function(){
       if(!resetArmed){ resetArmed=true; dataMsg=null; renderView(); setTimeout(function(){ resetArmed=false; },4000); return; }
+      try { await climbPhotos.clear(); }
+      catch(e){ dataMsg={text:'Couldn’t erase climb photos. Try again.',ok:false}; resetArmed=false; renderView(); return; }
       pinnedProject=null; nextNotes=Object.create(null);
       save('crux:pinned',null); save('crux:nextnotes',nextNotes);
       sessions=[]; drafts={}; justSaved=null; tags={ boulder:BASE_BOULDER_TAGS.slice(), route:BASE_ROUTE_TAGS.slice() };
@@ -2139,6 +2182,7 @@ function buildData(){
 /* ---------- render ---------- */
 function renderView(){
   finishButtonEl=null;
+  climbPhotos.releasePreviews(viewHost);
   viewHost.innerHTML='';
   viewHost.appendChild(
     tab==='climb' ? buildClimb() :
@@ -2166,10 +2210,12 @@ function mount(){
   toastEl=h('div',{class:'toast', role:'status', 'aria-live':'polite'}); app.appendChild(toastEl);
   renderTabs(); renderView();
   if('serviceWorker' in navigator){
-    window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+    var register=function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); };
+    if(document.readyState==='complete') register();
+    else window.addEventListener('load',register);
   }
 }
-mount();
+climbPhotos.init().catch(function(){ /* The text log also works without image storage. */ }).then(mount);
 </script>
 </body>
 </html>
