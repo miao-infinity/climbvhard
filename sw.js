@@ -1,9 +1,10 @@
 /* cookie — offline service worker */
-var CACHE = 'cookie-v21';
+var CACHE = 'cookie-v22';
 var ASSETS = [
   './',
   './index.html',
   './climb-photos.js',
+  './note-references.js',
   './alpine-ridge.jpg',
   './manifest.webmanifest',
   './icon-192.png',

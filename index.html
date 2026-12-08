@@ -420,11 +420,30 @@
   .photo-viewer::backdrop{background:rgba(13,30,20,.84);}
   .photo-viewer button{display:block;margin:0 0 8px auto;min-height:40px;}
   .photo-viewer img{display:block;max-width:100%;max-height:calc(92dvh - 70px);object-fit:contain;}
+  .note-tools{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 16px;}
+  .note-tools .chip,.reference-dialog .chip{min-height:44px;color:var(--accent);}
+  .note-references{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+  .note-references:not(:empty){margin:0 0 14px;}
+  .reference-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;overflow-wrap:anywhere;
+    color:var(--accent);background:var(--raise);border:0;border-radius:8px;padding:5px 9px;font:600 13px var(--font);cursor:pointer;}
+  .reference-chip .photo-thumb{height:28px;width:28px;}
+  .reference-inline{display:inline;padding:0;border:0;background:none;color:var(--accent);font:inherit;
+    text-decoration:underline;text-underline-offset:.15em;overflow-wrap:anywhere;cursor:pointer;}
+  .reference-dialog{width:min(30rem,calc(100% - 28px));max-height:78dvh;overflow:auto;border:1px solid var(--line);
+    border-radius:14px;padding:16px;background:var(--panel);color:var(--chalk);}
+  .reference-dialog::backdrop{background:rgba(13,30,20,.45);}
+  .reference-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .reference-head h2{font:600 22px var(--serif);overflow-wrap:anywhere;margin:0;}
+  .reference-list .name small,.reference-meta{display:block;font:13px/1.4 var(--font);color:var(--dim);}
+  .reference-list .name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .reference-list .name{min-width:0;}
+  .reference-list .hint{margin-top:12px;}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script src="./climb-photos.js"></script>
+<script src="./note-references.js"></script>
 <script>
 "use strict";
 
@@ -727,8 +746,8 @@ function isEmptySession(s){
     && !(s.endurance||[]).length && !(s.notes||'').trim();
 }
 function sessionShape(s){
-  if(!s) return JSON.stringify({notes:'',rpe:null,boulders:[],routes:[],exercises:[],endurance:[]});
-  return JSON.stringify({ notes:(s.notes||''), rpe:(s.rpe==null?null:s.rpe),
+  s=s||{};
+  return JSON.stringify({ notes:(s.notes||''), noteRefs:noteReferences.used(s.notes,s.noteRefs), rpe:(s.rpe==null?null:s.rpe),
     boulders:(s.boulders||[]), routes:(s.routes||[]), exercises:(s.exercises||[]), endurance:(s.endurance||[]) });
 }
 function isDirty(date){
@@ -743,6 +762,7 @@ function finishSession(){
   for(i=0;i<sessions.length;i++) if(sessions[i].date===d){ at=i; break; }
 
   var oldPhotos=photoKeysFor(at>=0?[sessions[at]]:[]);
+  dr.noteRefs=noteReferences.used(dr.notes,dr.noteRefs);
   if(dr.append && at>=0){
     /* Second save on a day that is already recorded: add to it, never replace,
        so the earlier entries survive. */
@@ -752,6 +772,8 @@ function finishSession(){
     cur.exercises=cur.exercises.concat(cloneOf(dr.exercises));
     cur.endurance=cur.endurance.concat(cloneOf(dr.endurance||[]));
     if((dr.notes||'').trim()) cur.notes = (cur.notes||'').trim() ? cur.notes+'\n\n'+dr.notes : dr.notes;
+    var existingRefs=cur.noteRefs||[];
+    cur.noteRefs=existingRefs.concat(dr.noteRefs.filter(function(ref){return !existingRefs.some(function(old){return old.token===ref.token;});}));
     if(dr.rpe!=null) cur.rpe=dr.rpe;
   } else {
     var clean=cloneOf(dr); delete clean.append;
@@ -1043,6 +1065,7 @@ function photoKey(kind,climb){ return kind+'/'+(climb.projectId||climb.id); }
 function photoKeysFor(days){
   var keys=new Set();
   days.forEach(function(s){
+    noteReferences.used(s.notes,s.noteRefs).forEach(function(ref){ keys.add(ref.key); });
     (s.boulders||[]).forEach(function(c){ keys.add(photoKey('boulder',c)); });
     (s.routes||[]).forEach(function(c){ keys.add(photoKey('route',c)); });
   });
@@ -1272,9 +1295,20 @@ function buildSessionNote(){
   var paper=h('div',{class:'note-paper','data-note':text});
   var ta=h('textarea',{id:'session-notes','aria-label':'Session notes',rows:1,
     placeholder:'What clicked today?',value:text,oninput:saveText});
+  var chips=h('div',{class:'note-references','aria-label':'Referenced climbs'});
+  var visibleRefs=[];
+  function paintRefs(){
+    var day=viewOf(curDate);
+    var refs=noteReferences.used(ta.value,day&&day.noteRefs);
+    if(refs.length===visibleRefs.length && refs.every(function(ref,i){return ref===visibleRefs[i];})) return;
+    visibleRefs=refs;
+    climbPhotos.releasePreviews(chips);
+    chips.replaceChildren(...refs.map(function(ref){return noteReferences.link(ref,true);}));
+  }
+  paintRefs();
   function saveText(){
     paper.dataset.note=ta.value;
-    editable().notes=ta.value; touch();
+    editable().notes=ta.value; touch(); paintRefs();
   }
   paper.appendChild(ta);
   /* Optional scaffolds. Tapping one appends a labelled line — a session with
@@ -1299,8 +1333,10 @@ function buildSessionNote(){
     h('div',{class:'note-toolbar'},h('button',{class:'note-back',onclick:backToSession},'‹ Back to session'),
       h('time',{dateTime:curDate},fmtDate(curDate))),
     h('h1',{},'Session notes'),
-    h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow),
-    paper);
+    h('div',{class:'note-tools'},
+      h('button',{class:'chip',onclick:function(){noteReferences.pick(curDate,function(ref){noteReferences.insert(ref,ta);});}},'Link a climb'),
+      h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow)),
+    chips,paper);
 }
 
 function climbRow(item, kind, label, color, previous){
@@ -1977,7 +2013,7 @@ function sessionCard(s){
   if((s.exercises||[]).length) bits.push(s.exercises.length+' exercise'+(s.exercises.length===1?'':'s'));
   card.appendChild(h('h2',{class:'sessdate'},h('time',{dateTime:s.date},
     parseLocal(s.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))));
-  if((s.notes||'').trim()) card.appendChild(h('p',{class:'snote'},s.notes));
+  if((s.notes||'').trim()) card.appendChild(h('p',{class:'snote'},noteReferences.journal(s.notes,s.noteRefs)));
   var links=h('div',{class:'journal-links'});
   var linked=new Set();
   function linkClimb(kind,climb){
@@ -2106,7 +2142,7 @@ function normalizeSession(s){
   }).filter(Boolean).slice(0,40) : [];
   var rpe=Number(s.rpe);
   return { id:(typeof s.id==='string'&&s.id)?s.id:newId(), date:s.date,
-    notes:String(s.notes||'').slice(0,8000),
+    notes:String(s.notes||'').slice(0,8000), noteRefs:noteReferences.normalize(s.noteRefs),
     rpe:(isFinite(rpe)&&rpe>=1&&rpe<=10)?Math.round(rpe):null,
     boulders:boulders, routes:routes, exercises:exercises, endurance:endurance };
 }
@@ -2135,7 +2171,7 @@ function importData(file){
         existing.boulders=existing.boulders.concat(s.boulders);
         existing.routes=existing.routes.concat(s.routes);
         existing.exercises=existing.exercises.concat(s.exercises);
-        if(!existing.notes && s.notes) existing.notes=s.notes;
+        if(!existing.notes && s.notes){ existing.notes=s.notes; existing.noteRefs=s.noteRefs; }
         if(existing.rpe==null) existing.rpe=s.rpe;
         merged++;
       } else {
