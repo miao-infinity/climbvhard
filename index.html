@@ -381,15 +381,13 @@
   .note-page h1{margin:clamp(24px,6vh,54px) 0 10px;font:600 clamp(30px,5vw,40px)/1.1 var(--serif);letter-spacing:-.04em;}
   .note-page .note-prompts{margin-bottom:10px;}
   .note-paper{position:relative;min-height:52vh;}
-  /* The invisible copy sets the page height at the current line wrapping.
-     The textarea keeps native selection, undo and keyboard behaviour. */
-  .note-paper::after,.note-paper textarea{display:block;width:100%;margin:0;padding:4px 0 1em;border:0;
+  .note-editor{min-height:52vh;width:100%;padding:4px 0 1em;outline:none;
     font:18px/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;}
-  .note-paper::after{content:attr(data-note) ' ';visibility:hidden;}
-  .note-paper textarea{position:absolute;inset:0;height:100%;resize:none;overflow:hidden;background:transparent;color:var(--chalk);}
-  .note-paper textarea:focus{outline:none;}
-  .note-paper textarea::placeholder{color:var(--muted);}
-
+  .note-editor:empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none;}
+  .mention-menu{position:absolute;z-index:2;width:min(22rem,100%);overflow:auto;overscroll-behavior:contain;
+    border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 6px 22px #193b2426;padding:4px;}
+  .mention-menu .project-pick{padding:6px;cursor:pointer;}
+  .mention-menu [aria-selected=true],.mention-menu .project-pick:hover{background:var(--raise);border-radius:6px;}
   .note-prompts summary{min-height:40px;padding:10px 0;cursor:pointer;color:var(--dim);font-size:13px;}
   .prompts{margin-top:0;}
   .finish-session{margin-top:8px;}
@@ -420,13 +418,7 @@
   .photo-viewer::backdrop{background:rgba(13,30,20,.84);}
   .photo-viewer button{display:block;margin:0 0 8px auto;min-height:40px;}
   .photo-viewer img{display:block;max-width:100%;max-height:calc(92dvh - 70px);object-fit:contain;}
-  .note-tools{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 16px;}
-  .note-tools .chip,.reference-dialog .chip{min-height:44px;color:var(--accent);}
-  .note-references{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
-  .note-references:not(:empty){margin:0 0 14px;}
-  .reference-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;overflow-wrap:anywhere;
-    color:var(--accent);background:var(--raise);border:0;border-radius:8px;padding:5px 9px;font:600 13px var(--font);cursor:pointer;}
-  .reference-chip .photo-thumb{height:28px;width:28px;}
+  .reference-dialog .chip{min-height:44px;color:var(--accent);}
   .reference-inline{display:inline;padding:0;border:0;background:none;color:var(--accent);font:inherit;
     text-decoration:underline;text-underline-offset:.15em;overflow-wrap:anywhere;cursor:pointer;}
   .reference-dialog{width:min(30rem,calc(100% - 28px));max-height:78dvh;overflow:auto;border:1px solid var(--line);
@@ -1259,7 +1251,7 @@ function buildClimb(){
   var ncard=h('section',{class:'notes-panel'},
     h('button',{class:'note-preview','aria-label':'Open session notes',onclick:openSessionNote},
       h('span',{class:'note-preview-title'},ic('book',17),'Session notes',h('span',{class:'arrow','aria-hidden':'true'},'↗')),
-      h('span',{class:'note-excerpt'+(text.trim()?'':' empty')},text.trim()||'Write a note…')),
+      h('span',{class:'note-excerpt'+(text.trim()?'':' empty')},noteReferences.preview(text.trim(),s&&s.noteRefs)||'Write a note…')),
     finishButton());
   layout.appendChild(ncard);
   return wrap;
@@ -1291,52 +1283,17 @@ function backToSession(){
   syncNoteRoute(false);
 }
 function buildSessionNote(){
-  var s=viewOf(curDate), text=(s&&s.notes)||'';
-  var paper=h('div',{class:'note-paper','data-note':text});
-  var ta=h('textarea',{id:'session-notes','aria-label':'Session notes',rows:1,
-    placeholder:'What clicked today?',value:text,oninput:saveText});
-  var chips=h('div',{class:'note-references','aria-label':'Referenced climbs'});
-  var visibleRefs=[];
-  function paintRefs(){
-    var day=viewOf(curDate);
-    var refs=noteReferences.used(ta.value,day&&day.noteRefs);
-    if(refs.length===visibleRefs.length && refs.every(function(ref,i){return ref===visibleRefs[i];})) return;
-    visibleRefs=refs;
-    climbPhotos.releasePreviews(chips);
-    chips.replaceChildren(...refs.map(function(ref){return noteReferences.link(ref,true);}));
-  }
-  paintRefs();
-  function saveText(){
-    paper.dataset.note=ta.value;
-    editable().notes=ta.value; touch(); paintRefs();
-  }
-  paper.appendChild(ta);
-  /* Optional scaffolds. Tapping one appends a labelled line — a session with
-     no send still has a highlight, a lesson and a next experiment in it. */
+  var writing=noteReferences.editor(viewOf(curDate),curDate);
   var prow=h('div',{class:'prompts'});
   NOTE_PROMPTS.forEach(function(p){
-    prow.appendChild(h('button',{class:'chip', onclick:function(){
-      var cur=ta.value, marker=p+': ';
-      /* Plain string match rather than a regex built from the label, so
-         renaming a prompt to contain "(" or "." cannot silently break it. */
-      if(cur.indexOf('\n'+marker)>=0 || cur.indexOf(marker)===0){
-        ta.focus(); return;
-      }
-      var sep = (!cur || /\n$/.test(cur)) ? '' : '\n';
-      ta.value = cur + sep + p + ': ';
-      saveText();
-      ta.focus();
-      try{ ta.setSelectionRange(ta.value.length, ta.value.length); }catch(e){}
-    }}, p));
+    prow.appendChild(h('button',{class:'chip',onclick:function(){writing.prompt(p);}},p));
   });
   return h('main',{class:'note-page'},
     h('div',{class:'note-toolbar'},h('button',{class:'note-back',onclick:backToSession},'‹ Back to session'),
       h('time',{dateTime:curDate},fmtDate(curDate))),
     h('h1',{},'Session notes'),
-    h('div',{class:'note-tools'},
-      h('button',{class:'chip',onclick:function(){noteReferences.pick(curDate,function(ref){noteReferences.insert(ref,ta);});}},'Link a climb'),
-      h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow)),
-    chips,paper);
+    h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow),
+    writing.paper);
 }
 
 function climbRow(item, kind, label, color, previous){
