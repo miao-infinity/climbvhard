@@ -255,10 +255,6 @@
   .disctab.on{color:var(--chalk);}
   .disctab.on::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);border-radius:2px;}
 
-  .ranges{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
-  .rchip{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:9px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);transition:.15s;}
-  .rchip:hover{color:var(--dim);}
-  .rchip.on{background:var(--raise);color:var(--chalk);border-color:var(--muted);}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
   .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center;}
   .stat .n{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--chalk);line-height:1.15;}
@@ -283,11 +279,17 @@
   .pyc{font-family:var(--mono);font-size:13px;color:var(--dim);width:54px;text-align:right;flex:none;}
 
   /* session history */
-  .sess{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden;}
-  .sesshead{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;}
-  .sessdate{font-family:var(--mono);font-size:13px;color:var(--chalk);font-weight:600;flex:none;}
-  .sesssum{flex:1;min-width:0;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .sessbody{padding:0 14px 14px;border-top:1px solid var(--line);}
+  .journal-head,.week-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;}
+  .journal-head .sessiontitle{margin:0;}
+  .week-nav{font-size:13px;}
+  .review-rose{max-width:360px;margin:auto;}
+  .week-nav button,.review-back{min-height:44px;min-width:44px;}
+  .sess{border-top:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere;}
+  .sessdate{font-size:15px;margin:0;font-weight:600;}
+  .journal-links{display:flex;flex-wrap:wrap;gap:0 16px;}
+  .journal-links button{min-height:44px;}
+  .sess summary{cursor:pointer;padding:8px 0;color:var(--dim);font-size:13px;}
+  .sessbody{padding:0 0 10px;}
   .sessgrp{margin-top:12px;}
   .sessgl{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:7px;}
   .sline{font-size:13px;color:var(--dim);padding:3px 0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;}
@@ -367,8 +369,6 @@ function fmtDate(s){ return parseLocal(s).toLocaleDateString(undefined,{weekday:
 function fmtShort(s){ return parseLocal(s).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
 function addDays(s,n){ var d=parseLocal(s); d.setDate(d.getDate()+n); return toLocal(d); }
 function weekStart(s){ var d=parseLocal(s); var off=(d.getDay()+6)%7; d.setDate(d.getDate()-off); return toLocal(d); }
-function monthStart(s){ var d=parseLocal(s); d.setDate(1); return toLocal(d); }
-function addMonths(s,n){ var d=parseLocal(s); d.setMonth(d.getMonth()+n); return toLocal(d); }
 function isDateStr(s){ return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
 
 /* ---------- constants ---------- */
@@ -399,6 +399,7 @@ var DIM_KEYS=['strength','movement','power','coordination','mobility'];
 
 /* ---------- icons ---------- */
 var ICONS={
+  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
   book:'<path d="M5 4h14v16H7a2 2 0 0 1-2-2V4zm0 13h14M9 4v8l2-2 2 2V4"/>',
   plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
@@ -510,8 +511,9 @@ if(load('crux:presetsver',1) < 2){
 }
 function savePresets(){ save('crux:expresets', exPresets); }
 
-var tab='climb', curDate=todayStr(), range='month';
-var openSession=null, resetArmed=false, dataMsg=null, planOpen=false;
+var tab='climb', curDate=todayStr();
+var reviewWeek=null, journalLimit=10;
+var resetArmed=false, dataMsg=null, planOpen=false;
 var exEdit=false, selDim=null;
 /* Styles armed for the next climb you log. You usually work several problems
    of one style in a row, so this carries over — one tap per boulder after the
@@ -788,8 +790,8 @@ function roseChipsFor(key){
    nothing. dimCounts keys by date into a set, so overlaying a draft on an
    already-saved day cannot double-count it. */
 function trainScope(){
-  var from=rangeStart('month');
-  var out=sessions.filter(function(s){ return inRange(s,from); });
+  var from=addDays(todayStr(),-29);
+  var out=sessions.filter(function(s){ return s.date>=from; });
   if(drafts[curDate] && curDate>=from) out=out.concat([drafts[curDate]]);
   return out;
 }
@@ -824,6 +826,7 @@ function buildHeader(){
   );
 }
 function navigate(id){
+  reviewWeek=null;
   tab=id; dataMsg=null; resetArmed=false; exEdit=false; selDim=null; openProject=null;
   renderTabs(); renderView();
 }
@@ -837,8 +840,8 @@ function renderTabs(){
   tabsHost.appendChild(h('div',{class:'tabs'},
     tabBtn('climb','Climb','mountain'),
     tabBtn('train','Train','dumbbell'),
-    tabBtn('analysis','Analysis','trend'),
-    tabBtn('projects','Projects','book')
+    tabBtn('journal','Journal','book'),
+    tabBtn('projects','Projects','bookmark')
   ));
 }
 
@@ -1456,23 +1459,6 @@ function enduranceRow(en){
   return row;
 }
 
-/* ---------- analysis ---------- */
-function rangeStart(r){
-  var t=todayStr();
-  if(r==='week') return addDays(t,-6);
-  if(r==='month') return addDays(t,-29);
-  if(r==='year') return addMonths(t,-11);
-  return '0000-01-01';
-}
-function bucketsFor(r){
-  var out=[], t=todayStr(), i;
-  if(r==='week'){ for(i=6;i>=0;i--){ var d=addDays(t,-i); out.push({start:d,end:d,label:parseLocal(d).toLocaleDateString(undefined,{weekday:'narrow'})}); } }
-  else if(r==='month'){ var w=weekStart(t); for(i=4;i>=0;i--){ var ws=addDays(w,-7*i); out.push({start:ws,end:addDays(ws,6),label:fmtShort(ws)}); } }
-  else { var m=monthStart(t); for(i=11;i>=0;i--){ var ms=addMonths(m,-i); out.push({start:ms,end:addDays(addMonths(ms,1),-1),label:parseLocal(ms).toLocaleDateString(undefined,{month:'narrow'})}); } }
-  return out;
-}
-function inRange(s, from){ return s.date>=from; }
-
 /* ---------- balance chart ---------- */
 /* Which dimension an exercise belongs to. Entries logged before dimensions
    existed carry no `dim`, so fall back to matching the name against the
@@ -1537,6 +1523,9 @@ function roseScale(max, minBands){
   var per=Math.max(1, Math.ceil(max/14));
   return { per:per, bands:Math.max(minBands||1, Math.ceil(max/per)) };
 }
+function svgText(label){
+  return String(label).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 function roseSvg(dims, sc, o){
   o=o||{};
   var step=(ROSE.R1-ROSE.R0)/sc.bands, gap=(step>4?2.2:1), fs=o.fontSize||11;
@@ -1553,8 +1542,8 @@ function roseSvg(dims, sc, o){
   var svg='<svg viewBox="'+vb+'" width="100%"';
   svg += o.interactive
     ? ' role="group" aria-label="Training balance — choose a dimension">'
-    : ' role="img" aria-label="Training balance across five climbing dimensions"><title>Training balance</title><desc>'+
-      dims.map(function(d){ return d.label+': '+d.n; }).join(', ')+'</desc>';
+    : ' role="img" aria-label="Training days by dimension"><title>Training balance</title><desc>'+
+      dims.map(function(d){ return svgText(d.label)+': '+d.n; }).join(', ')+'</desc>';
   dims.forEach(function(d,idx){
     var filled=Math.round(d.n/sc.per), k, on=(o.selected===d.key);
     for(k=0;k<sc.bands;k++){
@@ -1570,7 +1559,7 @@ function roseSvg(dims, sc, o){
     var q=rosePol(-90+idx*st, ROSE.R1+22);
     var an = idx===0 ? 'middle' : (q[0]>ROSE.CX+4 ? 'start' : (q[0]<ROSE.CX-4 ? 'end' : 'middle'));
     svg+='<text x="'+q[0].toFixed(1)+'" y="'+(q[1]+4).toFixed(1)+'" text-anchor="'+an+'" fill="#7E766B" font-size="'+fs+'">'+
-      d.label+'<tspan fill="#B7B0A5"> '+d.n+'</tspan></text>';
+      svgText(d.label)+'<tspan fill="#B7B0A5"> '+d.n+'</tspan></text>';
   });
   /* Hit sectors last so they sit on top, and full-width so the gaps between
      wedges are not dead zones. */
@@ -1578,24 +1567,44 @@ function roseSvg(dims, sc, o){
     dims.forEach(function(d,idx){
       svg+='<path d="'+roseBand(idx,0,ROSE.R1+14,st/2,n)+'" fill="transparent" data-hit="'+d.key+'"'+
         ' role="button" tabindex="0" aria-pressed="'+(o.selected===d.key?'true':'false')+'"'+
-        ' aria-label="'+d.label+' — '+d.n+' session'+(d.n===1?'':'s')+' in the last 30 days"/>';
+        ' aria-label="'+svgText(d.label)+' — '+d.n+' session'+(d.n===1?'':'s')+' in the last 30 days"/>';
     });
   }
   return svg+'</svg>';
 }
 
 
-function buildAnalysis(){
+function journalMode(week){
+  reviewWeek=week; renderView(); window.scrollTo(0,0);
+}
+function buildJournal(){
   var wrap=h('div',{class:'wrap'});
-  var from=rangeStart(range);
-  var scope=sessions.filter(function(s){ return inRange(s,from); });
-
-  var chips=h('div',{class:'ranges'});
-  [['week','Week'],['month','Month'],['year','Year'],['all','All time']].forEach(function(r){
-    chips.appendChild(h('button',{class:'rchip'+(range===r[0]?' on':''),
-      onclick:function(){ range=r[0]; renderView(); }}, r[1]));
-  });
-  wrap.appendChild(chips);
+  wrap.appendChild(h('header',{class:'journal-head'},h('h1',{class:'sessiontitle'},'Journal'),
+    h('button',{class:'btn ghost sm',onclick:function(){journalMode(weekStart(todayStr()));}},'Weekly review')));
+  var recent=sessionsAsc().reverse();
+  if(!recent.length) wrap.appendChild(h('p',{class:'hint'},'Finish a session in Climb or Train to see it here.'));
+  recent.slice(0,journalLimit).forEach(function(session){wrap.appendChild(sessionCard(session));});
+  if(recent.length>journalLimit) wrap.appendChild(h('button',{class:'btn ghost sm',onclick:function(){
+    journalLimit+=10; renderView();
+  }},'Show older sessions'));
+  return wrap;
+}
+function buildWeeklyReview(){
+  var wrap=h('div',{class:'wrap'});
+  var start=reviewWeek, end=addDays(start,6);
+  var scope=sessions.filter(function(s){return s.date>=start && s.date<=end;});
+  wrap.appendChild(h('button',{class:'chip review-back',onclick:function(){journalMode(null);}},'‹ Journal'));
+  wrap.appendChild(h('h1',{class:'sessiontitle'},'Weekly review'));
+  var format={month:'short',day:'numeric',year:'numeric'};
+  wrap.appendChild(h('div',{class:'week-nav'},
+    h('button',{class:'btn ghost sm','aria-label':'Previous week',onclick:function(){journalMode(addDays(start,-7));}},'‹'),
+    h('span',{},parseLocal(start).toLocaleDateString(undefined,format)+' – '+parseLocal(end).toLocaleDateString(undefined,format)),
+    h('button',{class:'btn ghost sm','aria-label':'Next week',disabled:start>=weekStart(todayStr()),
+      onclick:function(){journalMode(addDays(start,7));}},'›')));
+  if(!scope.length){
+    wrap.appendChild(h('p',{class:'hint'},'No finished sessions this week.'));
+    return wrap;
+  }
 
   /* aggregate */
   var bSent=0,bTries=0,rSent=0,rTries=0,hardB=null,hardR=null,volume=0,setCount=0;
@@ -1628,26 +1637,22 @@ function buildAnalysis(){
      that already reports lifting. */
   var stats=h('div',{class:'stats'},
     stat(String(scope.length),'Sessions'),
-    stat(hardB!=null?'V'+hardB:'—','Hardest', hardB!=null?vColor(hardB):null),
-    stat(String(bSent),'Sends'),
-    stat(sendRate!=null?sendRate+'%':'—','Send rate')
+    stat(hardB!=null?'V'+hardB:'—','Hardest boulder', hardB!=null?vColor(hardB):null),
+    stat(String(bSent),'Boulder sends'),
+    stat(sendRate!=null?sendRate+'%':'—','Boulder send rate')
   );
   wrap.appendChild(stats);
 
-  if(!sessions.length){
-    wrap.appendChild(h('div',{class:'empty'}, ic('trend',26),
-      h('p',{},'Nothing logged yet. Head to Climb or Train and record something.')));
-    return wrap;
-  }
-
-  /* histogram */
-  var bk=bucketsFor(range==='all'?'year':range);
+  var bk=Array.from({length:7},function(_,i){
+    var day=addDays(start,i);
+    return {start:day,end:day,label:parseLocal(day).toLocaleDateString(undefined,{weekday:'short'})};
+  });
   var hist=h('div',{class:'chart'});
   hist.appendChild(h('div',{class:'ctitle'},'Activity'));
-  hist.appendChild(h('div',{class:'csub'}, 'climbs, sets and sessions, '+(range==='week'?'per day':range==='month'?'per week':'per month')));
+  hist.appendChild(h('div',{class:'csub'}, 'climbs, exercise sets and endurance sessions per day'));
   var counts=bk.map(function(b){
     var c=0;
-    sessions.forEach(function(s){
+    scope.forEach(function(s){
       if(s.date<b.start||s.date>b.end) return;
       c+=(s.boulders||[]).length+(s.routes||[]).length+(s.endurance||[]).length;
       (s.exercises||[]).forEach(function(e){ c+=(e.sets||[]).length; });
@@ -1672,7 +1677,7 @@ function buildAnalysis(){
   pyr.appendChild(h('div',{class:'csub'},'sends by grade — faded bar is all climbs tried'));
   var gs={}; Object.keys(bySendGrade).forEach(function(g){gs[g]=1;}); Object.keys(byTryGrade).forEach(function(g){gs[g]=1;});
   var glist=Object.keys(gs).map(Number).sort(function(a,b){return b-a;});
-  if(!glist.length) pyr.appendChild(h('div',{class:'cnote'},'No boulders in this range.'));
+  if(!glist.length) pyr.appendChild(h('div',{class:'cnote'},'No boulders this week.'));
   else {
     var mx=1; glist.forEach(function(g){ mx=Math.max(mx, bySendGrade[g]||0, byTryGrade[g]||0); });
     glist.forEach(function(g){
@@ -1728,7 +1733,7 @@ function buildAnalysis(){
   if(enCount){
     var esec=h('div',{class:'chart'});
     esec.appendChild(h('div',{class:'ctitle'},'Endurance'));
-    esec.appendChild(h('div',{class:'csub'}, enCount+(enCount===1?' session':' sessions')+' in this range'));
+    esec.appendChild(h('div',{class:'csub'}, enCount+(enCount===1?' session':' sessions')+' this week'));
     function eRow(label, val){ return h('div',{class:'sline', style:{justifyContent:'space-between'}},
       h('span',{style:{color:'var(--dim)'}}, label), h('b',{}, val)); }
     esec.appendChild(eRow('Distance', enDist ? (Math.round(enDist*10)/10)+' km' : '—'));
@@ -1739,12 +1744,12 @@ function buildAnalysis(){
     /* distance per bucket — weekly mileage */
     var eb=bk.map(function(b){
       var g=0;
-      sessions.forEach(function(s){ if(s.date<b.start||s.date>b.end) return;
+      scope.forEach(function(s){ if(s.date<b.start||s.date>b.end) return;
         (s.endurance||[]).forEach(function(e){ if(e.distance!=null) g+=e.distance; }); });
       return g;
     });
     if(Math.max.apply(null,eb)>0){
-      esec.appendChild(h('div',{class:'csub', style:{margin:'14px 2px 10px'}},'distance, '+(range==='week'?'per day':range==='month'?'per week':'per month')));
+      esec.appendChild(h('div',{class:'csub', style:{margin:'14px 2px 10px'}},'distance per day (km)'));
       var emax=Math.max(1, Math.max.apply(null,eb));
       var erow=h('div',{class:'volrow'});
       bk.forEach(function(b,i){
@@ -1785,10 +1790,10 @@ function buildAnalysis(){
     wrap.appendChild(ec);
   }
 
-  /* session log */
-  wrap.appendChild(h('div',{class:'lbl'},'Session log'));
-  if(!scope.length) wrap.appendChild(h('div',{class:'cnote'},'No sessions in this range.'));
-  scope.forEach(function(s){ wrap.appendChild(sessionCard(s)); });
+  var dims=dimCounts(scope);
+  var max=Math.max.apply(null,dims.map(function(d){return d.n;}));
+  if(max) wrap.appendChild(h('div',{class:'chart'},h('div',{class:'ctitle'},'Training balance'),
+    h('div',{class:'csub'},'days trained in each dimension'),h('div',{class:'review-rose',html:roseSvg(dims,roseScale(max,5))})));
   return wrap;
 }
 
@@ -1797,35 +1802,36 @@ function stat(n,k,color){
 }
 
 function sessionCard(s){
-  var open = openSession===s.id;
-  var card=h('div',{class:'sess'});
+  var card=h('article',{class:'sess'});
   var bits=[];
   if((s.boulders||[]).length) bits.push(s.boulders.length+' boulder'+(s.boulders.length===1?'':'s'));
   if((s.routes||[]).length) bits.push(s.routes.length+' route'+(s.routes.length===1?'':'s'));
   if((s.endurance||[]).length) bits.push(s.endurance.length+(s.endurance.length===1?' session':' sessions'));
   if((s.exercises||[]).length) bits.push(s.exercises.length+' exercise'+(s.exercises.length===1?'':'s'));
-  if((s.notes||'').trim()) bits.push('notes');
-
-  var chev=ic('chev',15);
-  chev.style.transform = open?'rotate(180deg)':'';
-  chev.style.color='var(--muted)';
-  card.appendChild(h('div',{class:'sesshead', role:'button', tabIndex:0,
-    onclick:function(){ openSession = open?null:s.id; renderView(); },
-    onkeydown:function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openSession=open?null:s.id; renderView(); } }},
-    h('span',{class:'sessdate'}, fmtDate(s.date)),
-    h('span',{class:'sesssum'}, bits.join(' · ')||'empty'),
-    chev
-  ));
-
-  if(!open) return card;
-
+  card.appendChild(h('h2',{class:'sessdate'},h('time',{dateTime:s.date},
+    parseLocal(s.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))));
+  if((s.notes||'').trim()) card.appendChild(h('p',{class:'snote'},s.notes));
+  var links=h('div',{class:'journal-links'});
+  var linked=new Set();
+  function linkClimb(kind,climb){
+    var key=kind+'/'+(climb.projectId||climb.id);
+    if(!(climb.name||'').trim() || linked.has(key)) return;
+    linked.add(key);
+    links.appendChild(h('button',{class:'project-link',onclick:function(){
+      showProject(key); window.scrollTo(0,0);
+    }},climb.name));
+  }
+  (s.boulders||[]).forEach(function(c){linkClimb('boulder',c);});
+  (s.routes||[]).forEach(function(c){linkClimb('route',c);});
+  if(linked.size) card.appendChild(links);
+  var details=h('details',{},h('summary',{},bits.join(' · ')||'Session details'));
   var body=h('div',{class:'sessbody'});
   if((s.boulders||[]).length){
     var g1=h('div',{class:'sessgrp'}, h('div',{class:'sessgl'},'Boulders'));
     s.boulders.forEach(function(b){
       g1.appendChild(h('div',{class:'sline'},
         h('b',{style:{color:vColor(b.grade)}},'V'+b.grade),
-        b.name ? h('button',{class:'project-link',onclick:function(){showProject('boulder/'+(b.projectId||b.id));}},b.name) : null,
+        b.name ? h('strong',{},b.name) : null,
         h('span',{}, (b.sent?'sent':'project')+' · '+b.attempts+(b.attempts===1?' try':' tries')),
         b.tags.map(function(t){ return h('span',{class:'stag'}, t); })
       ));
@@ -1838,7 +1844,7 @@ function sessionCard(s){
     s.routes.forEach(function(r){
       g2.appendChild(h('div',{class:'sline'},
         h('b',{style:{color:rColor(r.grade)}}, SPORT[r.grade]),
-        r.name ? h('button',{class:'project-link',onclick:function(){showProject('route/'+(r.projectId||r.id));}},r.name) : null,
+        r.name ? h('strong',{},r.name) : null,
         h('span',{}, (r.sent?'sent':'project')+' · '+r.attempts+(r.attempts===1?' try':' tries')),
         r.tags.map(function(t){ return h('span',{class:'stag'}, t); })
       ));
@@ -1867,17 +1873,15 @@ function sessionCard(s){
     });
     body.appendChild(g3);
   }
-  if((s.notes||'').trim()){
-    body.appendChild(h('div',{class:'sessgrp'}, h('div',{class:'sessgl'},'Notes'), h('div',{class:'snote'}, s.notes)));
-  }
+  body.appendChild(h('button',{class:'chip',onclick:function(){journalMode(weekStart(s.date));}},'Review this week'));
   body.appendChild(h('div',{class:'foot'},
     h('button',{class:'reset', onclick:function(){
       sessions=sessions.filter(function(x){ return x.id!==s.id; });
       delete drafts[s.date]; persistDrafts();      /* no orphan draft resurrecting it */
-      openSession=null; commit(); renderView();
+      commit(); renderView();
     }}, ic('trash',13),'Delete this session')
   ));
-  card.appendChild(body);
+  details.appendChild(body); card.appendChild(details);
   return card;
 }
 
@@ -2070,7 +2074,7 @@ function renderView(){
   viewHost.appendChild(
     tab==='climb' ? buildClimb() :
     tab==='train' ? buildTrain() :
-    tab==='analysis' ? buildAnalysis() :
+    tab==='journal' ? (reviewWeek ? buildWeeklyReview() : buildJournal()) :
     tab==='projects' ? buildProjects() : buildData()
   );
 }

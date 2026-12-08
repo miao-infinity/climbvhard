@@ -70,10 +70,11 @@ class SessionLogTest(unittest.TestCase):
         self.button("Finish session").click()
         expect(self.button("Finish session")).to_be_disabled()
         self.page.reload()
-        self.button("Analysis").click()
-        self.page.get_by_role("button", name="1 boulder · 1 route · notes", exact=False).click()
+        self.button("Journal").click()
+        expect(self.page.get_by_text("Try the high left foot.", exact=True)).to_be_visible()
+        self.page.locator(".sess summary").click()
         history = self.page.locator(".sessbody")
-        for text in ("V0", "project · 2 tries", "slab", ".10c", "sent · 1 try", "Try the high left foot."):
+        for text in ("V0", "project · 2 tries", "slab", ".10c", "sent · 1 try"):
             expect(history.get_by_text(text, exact=True)).to_be_visible()
 
     def test_edit_legacy_session(self):
@@ -113,8 +114,7 @@ class SessionLogTest(unittest.TestCase):
         expect(notes).to_have_value("Practice silent feet.")
         self.button("Train").click()
         finish.click()
-        self.button("Analysis").click()
-        self.page.get_by_role("button", name="notes", exact=False).click()
+        self.button("Journal").click()
         expect(self.page.get_by_text("Practice silent feet.", exact=True)).to_be_visible()
 
     def test_project_recall_across_sessions(self):
@@ -211,3 +211,41 @@ class SessionLogTest(unittest.TestCase):
         self.button("Unpin project").click()
         self.button("Climb").click()
         expect(pinned).to_have_count(0)
+
+    def test_journal_links_and_calendar_weeks(self):
+        self.page.clock.set_fixed_time("2026-12-08T12:00:00Z")
+        self.page.goto(self.url)
+        self.page.evaluate("""() => {
+            function session(date, notes, boulders, routes) {
+                return {id:date, date, notes, boulders, routes, exercises:[], endurance:[]};
+            }
+            const climb = {id:'slab', name:'Corner slab', grade:5, attempts:3,
+                           beta:'Press into the left foot', tags:[], sent:false};
+            const route = {...climb,id:'route',grade:0,sent:true};
+            localStorage.setItem('crux:sessions',JSON.stringify([
+                session('2026-12-06','Sunday slab',[climb],[]),
+                session('2026-12-07','Monday route',[],[route])
+            ]));
+        }""")
+        self.page.reload()
+        self.button("Journal").click()
+        expect(self.page.locator(".sess .snote")).to_have_text(["Monday route", "Sunday slab"])
+        expect(self.page.locator(".chart")).to_have_count(0)
+        self.page.locator(".sess").first.get_by_role("button", name="Corner slab").click()
+        expect(self.page.get_by_text("Sport · .10a", exact=True)).to_be_visible()
+        self.button("Journal").click()
+        self.page.locator(".sess").last.get_by_role("button", name="Corner slab").click()
+        expect(self.page.get_by_text("Boulder · V5", exact=True)).to_be_visible()
+        self.button("Journal").click()
+        self.button("Weekly review").click()
+        expect(self.button("Next week")).to_be_disabled()
+        expect(self.page.locator(".volcol").first.locator(".voln")).to_have_text("1")
+        expect(self.page.locator(".volcol").last.locator(".voln")).to_have_count(0)
+        self.button("Previous week").click()
+        expect(self.page.locator(".volcol").first.locator(".voln")).to_have_count(0)
+        expect(self.page.locator(".volcol").last.locator(".voln")).to_have_text("1")
+        expect(self.page.locator(".pyg").first).to_have_text("V5")
+        self.button("Previous week").click()
+        expect(self.page.get_by_text("No finished sessions this week.")).to_be_visible()
+        self.button("Journal").click()
+        expect(self.page.locator(".sess .snote")).to_have_text(["Monday route", "Sunday slab"])
