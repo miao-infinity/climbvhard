@@ -51,6 +51,9 @@ class SessionLogTest(unittest.TestCase):
         self.page.wait_for_function("!!navigator.serviceWorker.controller")
         self.context.set_offline(True)
         self.page.reload()
+        self.page.wait_for_function(
+            "document.querySelector('.session-hero img')?.naturalWidth > 0"
+        )
         self.button("slab").click()
         self.button("Log a V0").click()
         expect(self.page.get_by_text("1 try", exact=True)).to_be_visible()
@@ -76,6 +79,27 @@ class SessionLogTest(unittest.TestCase):
         history = self.page.locator(".sessbody")
         for text in ("V0", "project · 2 tries", "slab", ".10c", "sent · 1 try"):
             expect(history.get_by_text(text, exact=True)).to_be_visible()
+
+    def test_session_layout_and_current_climb(self):
+        self.page.set_viewport_size({"width": 320, "height": 640})
+        self.page.goto(self.url)
+        nav = self.page.get_by_role("navigation", name="Main navigation")
+        expect(nav.get_by_role("button", name="Climb")).to_have_attribute("aria-current", "page")
+        self.button("Log a V1").click()
+        self.button("Log a V4").click()
+        expect(self.page.locator(".climb .cg")).to_have_text(["V4", "V1"])
+        self.page.locator(".climb").first.get_by_role("button", name="+ Try").click()
+        expect(self.page.locator(".trycount").first).to_have_text("2 tries")
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 320)
+        log = self.page.locator(".log-panel")
+        notes = self.page.get_by_label("Session notes")
+        self.assertGreaterEqual(notes.bounding_box()["y"], log.bounding_box()["y"] + log.bounding_box()["height"])
+        self.page.set_viewport_size({"width": 1024, "height": 768})
+        self.assertGreaterEqual(notes.bounding_box()["x"], log.bounding_box()["x"] + log.bounding_box()["width"])
+        self.page.get_by_text("Writing prompts", exact=True).click()
+        self.button("Highlight").click()
+        expect(notes).to_be_focused()
+        expect(notes).to_have_value("Highlight: ")
 
     def test_edit_legacy_session(self):
         self.page.goto(self.url)

@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cookie — Climbing &amp; Training Log</title>
 <meta name="description" content="A minimal climbing and fitness log: boulders, routes, lifts, and progress over time.">
-<meta name="theme-color" content="#19191C">
+<meta name="theme-color" content="#f5f4ec">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cookie">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%2316130F%22/%3E%3Cpath%20d%3D%22M84%20384%20L196%20214%20L262%20288%20L344%20158%20L432%20384%22%20fill%3D%22none%22%20stroke%3D%22%23F1EDE6%22%20stroke-width%3D%2230%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23245A40%22/%3E%3Cpath%20d%3D%22M84%20384%20L196%20214%20L262%20288%20L344%20158%20L432%20384%22%20fill%3D%22none%22%20stroke%3D%22%23FFFDF4%22%20stroke-width%3D%2230%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
 <style>
   :root{
-    --page:#19191C; --panel:#202024; --raise:#28282E; --line:#393940; --accent:#C3ACF4;
-    --chalk:#F2F0F4; --dim:#C7C4CC; --muted:#A29FA9;
+    --page:#f5f4ec; --panel:#fffef8; --raise:#edf1e6; --line:#cdd5c7; --accent:#245a40;
+    --chalk:#1e352b; --dim:#405649; --muted:#5a695e; color-scheme:light;
     /* Sans for everything you glance at — grades, weights, reps, dates,
        stats, nav. SF on iPhone, which has excellent tabular figures.
        Serif only where you actually read: the diary and the guide. */
@@ -24,7 +24,7 @@
     --mono:ui-sans-serif,system-ui,-apple-system,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;
     --serif:ui-serif,Georgia,'Times New Roman',serif;
   }
-  /* Type scale — six steps, nothing in between. Half-pixel differences read
+  /* The original UI type scale for controls and body text. Half-pixel differences read
      as noise rather than hierarchy, so every rule uses one of these:
        11  uppercase micro-labels, chart meta
        13  secondary text, chips, small buttons, table rows
@@ -52,7 +52,7 @@
 
   .tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:30;
     display:flex;gap:2px;width:100%;max-width:520px;
-    background:rgba(32,32,36,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    background:rgba(255,254,248,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
     border-top:1px solid var(--line);padding:7px 8px calc(7px + env(safe-area-inset-bottom));}
   .tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
     padding:6px 2px;border:none;background:transparent;color:var(--muted);font-family:var(--font);
@@ -79,21 +79,21 @@
   .inp{background:var(--raise);border:1px solid var(--line);border-radius:9px;color:var(--chalk);font-family:var(--font);font-size:16px;padding:9px 10px;outline:none;width:100%;transition:.15s;}
   .inp:focus{border-color:var(--muted);}
   .inp::placeholder{color:var(--muted);}
-  input[type=date].inp{font-family:var(--mono);color-scheme:dark;max-width:180px;}
-  select.inp{color-scheme:dark;}
+  input[type=date].inp{font-family:var(--mono);color-scheme:light;max-width:180px;}
+  select.inp{color-scheme:light;}
   /* The diary is prose — read, not scanned. */
   textarea.inp{min-height:96px;resize:vertical;display:block;
     font-family:var(--serif);font-size:17px;line-height:1.6;}
 
   .btn{border:none;border-radius:11px;padding:11px 16px;font-family:var(--font);font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.02em;transition:.15s;}
-  .btn.primary{background:var(--chalk);color:#16130F;}
-  .btn.primary:hover{background:#fff;}
-  .btn.primary:disabled{opacity:.38;cursor:not-allowed;}
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.primary:hover{background:#18432f;}
+  .btn.primary:disabled{background:#e1e6db;color:#616d63;opacity:1;cursor:not-allowed;}
   .btn.ghost{background:var(--raise);color:var(--chalk);border:1px solid var(--line);font-weight:600;}
   .btn.ghost:hover{border-color:var(--muted);}
   .btn.sm{padding:8px 12px;font-size:13px;border-radius:9px;}
   .del{background:transparent;border:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:4px;transition:.12s;flex:none;}
-  .del:hover{color:#E5484D;}
+  .del:hover{color:#a03929;}
 
   /* grade pickers */
   .grades{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
@@ -131,11 +131,11 @@
   .climb{border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin-bottom:8px;background:var(--raise);}
   .climbtop{display:flex;align-items:center;gap:9px;}
   .climbctl{display:flex;align-items:center;gap:9px;margin-top:9px;}
-  .cg{font-family:var(--mono);font-weight:700;font-size:13px;padding:5px 9px;border-radius:8px;color:#16130F;flex:none;min-width:44px;text-align:center;}
+  .cg{font-family:var(--mono);font-weight:700;font-size:13px;padding:5px 9px;border-radius:8px;color:white;flex:none;min-width:44px;text-align:center;}
   .trycount{flex:1;color:var(--dim);font-size:13px;}
   .trybtn,.sendbtn,.undo-try{font:inherit;font-size:13px;min-height:44px;cursor:pointer;}
   .trybtn,.sendbtn{border:1px solid var(--line);border-radius:9px;padding:0 14px;background:var(--raise);color:var(--chalk);}
-  .sendbtn[aria-pressed=true]{color:#75D9B9;}
+  .sendbtn[aria-pressed=true]{color:var(--accent);background:#d9e9d9;border-color:#7b9e80;}
   .undo-try{border:0;background:none;color:var(--dim);min-width:44px;}
   .cstyles{font-size:13px;color:var(--dim);overflow-wrap:anywhere;}
   /* Text toggles, not filled pills. A row of solid white capsules dominated
@@ -175,7 +175,7 @@
   /* Transient confirmation after finishing a session. */
   .toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom));z-index:50;
     display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
-    background:rgba(51,195,158,.14);border:1px solid rgba(51,195,158,.42);color:#33C39E;
+    background:#244d39;border:1px solid #3a624e;color:white;
     padding:9px 16px;border-radius:999px;font-size:15px;font-weight:600;
     opacity:0;pointer-events:none;transform:translateX(-50%) translateY(8px);transition:opacity .2s,transform .2s;}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -238,7 +238,7 @@
   .endufield{display:flex;flex-direction:column;gap:5px;}
   .endulabel{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;}
   .endufield .setin{text-align:left;}
-  .endupace{margin-top:10px;font-size:13px;color:#33C39E;font-variant-numeric:tabular-nums;}
+  .endupace{margin-top:10px;font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums;}
   .setrow{display:flex;align-items:center;gap:7px;margin-top:7px;}
   .setn{font-family:var(--mono);font-size:11px;color:var(--muted);width:16px;flex:none;}
   .setin{background:var(--page);border:1px solid var(--line);border-radius:8px;color:var(--chalk);font-family:var(--mono);font-size:16px;padding:7px 8px;outline:none;width:100%;min-width:0;text-align:center;}
@@ -267,7 +267,7 @@
   .volrow{display:flex;align-items:flex-end;gap:6px;}
   .volcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;}
   .voltrack{height:110px;width:100%;display:flex;align-items:flex-end;}
-  .volbar{width:100%;background:#33C39E;border-radius:5px 5px 0 0;min-height:3px;position:relative;display:flex;justify-content:center;}
+  .volbar{width:100%;background:#497759;border-radius:5px 5px 0 0;min-height:3px;position:relative;display:flex;justify-content:center;}
   .voln{position:absolute;top:-16px;font-family:var(--mono);font-size:11px;color:var(--dim);}
   .vollab{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;}
 
@@ -303,7 +303,7 @@
   .empty p{font-size:15px;margin:0;max-width:300px;margin-left:auto;margin-right:auto;}
   .foot{margin-top:20px;display:flex;justify-content:center;}
   .reset{background:transparent;border:none;color:var(--muted);font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:var(--mono);transition:.15s;}
-  .reset:hover{color:#E5484D;}
+  .reset:hover{color:#a03929;}
   .datarow{display:flex;gap:8px;flex-wrap:wrap;}
   /* quiet version/update footer on the Data page */
   .verfoot{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:6px;
@@ -317,15 +317,72 @@
   .drow .k{color:var(--dim);}
   .drow .v{font-family:var(--mono);font-weight:600;color:var(--chalk);}
   .dmsg{font-family:var(--mono);font-size:13px;margin-top:11px;line-height:1.5;}
-  .dmsg.ok{color:#33C39E;}
-  .dmsg.err{color:#E5484D;}
+  .dmsg.ok{color:var(--accent);}
+  .dmsg.err{color:#a03929;}
 
 
-  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #6aa9e8;outline-offset:2px;}
+  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #286842;outline-offset:2px;}
   @media (max-width:460px){
     .stats{grid-template-columns:repeat(2,1fr);}
     .tab{font-size:11px;gap:3px;padding:9px 2px;}
     .tab svg{width:13px;height:13px;}
+  }
+  .top{max-width:1040px;padding:calc(12px + env(safe-area-inset-top)) 20px 10px;gap:12px;}
+  .brand,.data-link,.disctab,.notes-panel .noteslabel{display:inline-flex;align-items:center;gap:8px;}
+  .brand{font:700 22px/1 var(--serif);letter-spacing:-.06em;}
+  .mark{background:var(--accent);color:white;padding:6px;border-radius:10px;}
+  .data-link{background:none;border:0;color:var(--dim);font:600 13px var(--font);min-height:44px;cursor:pointer;}
+  .navhost{margin-left:auto;}
+  .tab.active{background:#deeadb;color:#214c35;}
+  .tab svg{width:18px;height:18px;}
+  .wrap{padding-top:12px;}
+  .session-page{max-width:1040px;}
+  .session-hero{position:relative;isolation:isolate;overflow:hidden;background:#284a38;border-radius:16px;}
+  .session-hero img,.session-hero::after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;}
+  .session-hero img{object-fit:cover;object-position:68% 16%;}
+  .session-hero::after{content:'';background:linear-gradient(90deg,rgba(16,40,27,.81),rgba(16,40,27,.44) 52%,transparent);}
+  .hero-content{min-height:130px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:16px 20px;}
+  .sessiontitle{font:600 clamp(28px,5vw,38px)/1.09 var(--serif);letter-spacing:-.045em;}
+  .session-hero .sessiontitle{color:white;margin:0 0 10px;}
+  .datebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
+  .hero-content .datebar{margin:0;}
+  .hero-content .datebar .inp,.hero-content .datebar button{color:#fff;background:#243f31;border:1px solid #849687;border-radius:7px;min-height:36px;}
+  .hero-content .datebar .inp{color-scheme:dark;padding:4px 8px;width:auto;}
+  .session-page .plan{margin:7px 0 12px;}
+  .planhead{min-height:40px;}
+  .session-layout{display:grid;gap:14px;align-items:start;}
+  .log-panel,.notes-panel{min-width:0;border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--panel);}
+  .disc{display:inline-flex;gap:2px;background:var(--raise);border:0;border-radius:10px;padding:3px;margin:0 0 14px;}
+  .disctab{font-size:14px;line-height:1.2;padding:8px 12px;border-radius:7px;min-height:38px;}
+  .disctab.on{background:var(--accent);color:white;}
+  .disctab.on::after{display:none;}
+  .picker-label,.notes-panel .noteslabel{font-size:16px;font-weight:650;margin:0 0 10px;}
+  .gpill{border-radius:7px;border-bottom-width:3px;background:#f7f8f0;color:var(--chalk);}
+  .gpill:active,.trybtn:active,.btn:active{transform:translateY(1px);}
+  .style-picks{margin:10px 0 0;gap:4px 8px;}
+  .style-picks .chip{padding:4px 6px;border-radius:6px;}
+  .style-picks .on{background:#dceada;color:#244f37;}
+  .logsection{margin:0;padding:0;border:0;}
+  .logsection .climb{margin-top:10px;border:0;border-top:1px solid var(--line);}
+  .trybtn{background:var(--accent);border-color:var(--accent);color:white;}
+  .notes-panel .inp{background:#fafbf4;min-height:100px;}
+  .note-prompts summary{min-height:40px;padding:10px 0;cursor:pointer;color:var(--dim);font-size:13px;}
+  .prompts{margin-top:0;}
+  .finish-session{margin-top:8px;}
+  .pinned-project{background:#e5efde;border-radius:0 10px 10px 0;padding:12px 16px;}
+  .rosefree{max-width:520px;margin:0 auto 16px;}
+  .top .tab:focus-visible,.top button:focus-visible,summary:focus-visible{outline:2px solid #286842;outline-offset:2px;}
+  @media (min-width:760px){
+    .top{border-bottom:1px solid var(--line);padding-top:12px;padding-bottom:12px;}
+    .tabs{position:static;transform:none;gap:4px;background:transparent;border:0;padding:0;backdrop-filter:none;}
+    .tab{flex-direction:row;gap:7px;min-height:40px;padding:8px 13px;font-size:13px;}
+    .app{padding-bottom:0;}
+    .wrap{padding:24px 20px 54px;}
+    .hero-content{min-height:190px;padding:24px 30px;}
+    .session-layout{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;}
+    .log-panel,.notes-panel{padding:20px;}
+    .session-layout .grades{grid-template-columns:repeat(5,minmax(0,1fr));}
+    .notes-panel .inp{min-height:138px;}
   }
   @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
 </style>
@@ -344,7 +401,7 @@ function load(k, def){ var v = lsGet(k); if(v==null) return def; try{ return JSO
 function save(k, v){ lsSet(k, JSON.stringify(v)); }
 
 /* ---------- colour ramp (shared by grades) ---------- */
-var RAMP = [[0,'#4C9BE8'],[0.25,'#33C39E'],[0.5,'#E7C13B'],[0.72,'#F0873B'],[1,'#E5484D']];
+var RAMP = [[0,'#316b62'],[0.25,'#4e6c39'],[0.5,'#866322'],[0.72,'#a2542b'],[1,'#933f3e']];
 function hexToRgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
 function lerp(a,b,t){ return a+(b-a)*t; }
 function toHex(x){ var s=Math.round(x).toString(16); return s.length<2?'0'+s:s; }
@@ -357,7 +414,7 @@ function rampColor(t){
   }
   return RAMP[RAMP.length-1][1];
 }
-function vColor(g){ return rampColor((g-2)/8); }              /* Preserve familiar colors for the original V3..V9 picks. */
+function vColor(g){ return rampColor((g-2)/8); }
 function rColor(i){ return rampColor(i/15); }                  /* .10a.. .13d */
 
 /* ---------- dates ---------- */
@@ -399,6 +456,7 @@ var DIM_KEYS=['strength','movement','power','coordination','mobility'];
 
 /* ---------- icons ---------- */
 var ICONS={
+  carabiner:'<g transform="rotate(32 12 12)"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M18 8v7m-2-6h3v5h-3z"/></g>',
   bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
   book:'<path d="M5 4h14v16H7a2 2 0 0 1-2-2V4zm0 13h14M9 4v8l2-2 2 2V4"/>',
   plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
@@ -818,11 +876,12 @@ function sessionsAsc(){
 }
 
 /* ---------- header + tabs ---------- */
-var PEAK='<svg viewBox="0 0 512 512" width="30" height="30" aria-label="Cookie" role="img"><path d="M84 384 L196 214 L262 288 L344 158 L432 384" fill="none" stroke="#F1EDE6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function buildHeader(){
-  return h('div',{class:'top'},
-    h('span',{class:'mark', html:PEAK}),
-    h('button',{class:'chip', onclick:function(){ navigate('data'); }},'Data')
+  tabsHost=h('div',{class:'navhost'});
+  return h('header',{class:'top'},
+    h('div',{class:'brand'},h('span',{class:'mark'},ic('mountain',22)),'Cookie'),
+    tabsHost,
+    h('button',{class:'data-link', onclick:function(){ navigate('data'); }},ic('save',16),'Data')
   );
 }
 function navigate(id){
@@ -831,23 +890,23 @@ function navigate(id){
   renderTabs(); renderView();
 }
 function tabBtn(id,label,icon){
-  return h('button',{ class:'tab'+(tab===id?' active':''),
-    onclick:function(){ navigate(id); } },
-    ic(icon,16), label);
+  return h('button',{ class:'tab'+(tab===id?' active':''),'aria-current':tab===id?'page':null,
+    onclick:function(){ navigate(id); window.scrollTo(0,0); } },
+    ic(icon,19), label);
 }
 function renderTabs(){
   tabsHost.innerHTML='';
-  tabsHost.appendChild(h('div',{class:'tabs'},
+  tabsHost.appendChild(h('nav',{class:'tabs','aria-label':'Main navigation'},
     tabBtn('climb','Climb','mountain'),
     tabBtn('train','Train','dumbbell'),
     tabBtn('journal','Journal','book'),
-    tabBtn('projects','Projects','bookmark')
+    tabBtn('projects','Projects','carabiner')
   ));
 }
 
 /* ---------- shared: date bar ---------- */
 function dateBar(){
-  return h('div',{style:{display:'flex',alignItems:'center',gap:'10px',flexWrap:'wrap',marginBottom:'14px'}},
+  return h('div',{class:'datebar'},
     h('input',{type:'date', class:'inp', value:curDate, 'aria-label':'Session date',
       onchange:function(e){ curDate=e.target.value||todayStr(); justSaved=null;
         pending={ boulder:[], route:[] }; activeClimb={ boulder:null, route:null }; renderView(); }}),
@@ -862,7 +921,7 @@ function dateBar(){
    log, so grade and style are captured in one tap rather than style being an
    afterthought behind a picker. */
 function styleRow(kind){
-  var row=h('div',{class:'chipgroup', style:{marginBottom:'11px'}});
+  var row=h('div',{class:'chipgroup style-picks'});
   row.appendChild(h('span',{class:'chipglabel inline'},'STYLE'));
   tags[kind].forEach(function(t){
     var on=pending[kind].indexOf(t)>=0;
@@ -999,13 +1058,16 @@ function appendClimbs(card, kind, session, prior){
     count++;
   });
   if(count>3) list.appendChild(more);
+  var active=entries.find(function(climb){ return climb.id===activeClimb[kind]; });
+  if(active) addRow(active);
   if(count) card.appendChild(list);
-  entries.forEach(function(climb){
+  entries.forEach(function(climb){ if(climb!==active) addRow(climb); });
+  function addRow(climb){
     var boulder=kind==='boulder';
     var project=prior.get(kind+'/'+climb.projectId);
     card.appendChild(climbRow(climb,kind,boulder?'V'+climb.grade:SPORT[climb.grade],
       boulder?vColor(climb.grade):rColor(climb.grade),project && project.visits[0]));
-  });
+  }
 }
 function buildProjects(){
   var wrap=h('div',{class:'wrap'});
@@ -1047,10 +1109,12 @@ function buildProjects(){
   return wrap;
 }
 function buildClimb(){
-  var wrap=h('div',{class:'wrap'});
+  var wrap=h('div',{class:'wrap session-page'});
   var s=viewOf(curDate);
-  wrap.appendChild(h('h1',{class:'sessiontitle'},'Session log'));
-  wrap.appendChild(dateBar());
+  wrap.appendChild(h('header',{class:'session-hero'},
+    h('img',{src:'./alpine-ridge.jpg',alt:'',width:1440,height:420}),
+    h('div',{class:'hero-content'},h('h1',{class:'sessiontitle'},'Session log'),dateBar())));
+
   wrap.appendChild(planStrip());
 
   var prior=projectIndex(curDate,justSaved===curDate || !!(s && s.append));
@@ -1070,28 +1134,32 @@ function buildClimb(){
   var disc=h('div',{class:'disc'});
   [['boulder','Boulder'],['sport','Sport']].forEach(function(m){
     disc.appendChild(h('button',{class:'disctab'+(climbMode===m[0]?' on':''), 'aria-pressed':String(climbMode===m[0]),
-      onclick:function(){ climbMode=m[0]; save('crux:climbmode',climbMode); renderView(); }}, m[1]));
+      onclick:function(){ climbMode=m[0]; save('crux:climbmode',climbMode); renderView(); }}, ic(m[0]==='boulder'?'mountain':'carabiner',16),m[1]));
   });
-  wrap.appendChild(disc);
+  var layout=h('div',{class:'session-layout'});
+  var logging=h('section',{class:'log-panel'});
+  logging.appendChild(disc);
+  layout.appendChild(logging); wrap.appendChild(layout);
 
   if(climbMode==='boulder'){
     var card=h('div',{class:'logsection'});
-    card.appendChild(styleRow('boulder'));
+    card.appendChild(h('h2',{class:'picker-label'},'Choose a grade'));
     var picker=h('div',{class:'grades'});
     V_GRADES.forEach(function(g){
-      picker.appendChild(h('button',{class:'gpill', 'aria-label':'Log a V'+g,
+      picker.appendChild(h('button',{class:'gpill',style:{'borderBottomColor':vColor(g)}, 'aria-label':'Log a V'+g,
         onclick:function(){
           var nb={ id:newId(), grade:g, attempts:1, sent:false, tags:pending.boulder.slice() };
           editable().boulders.push(nb); activeClimb.boulder=nb.id;
-          touch(); renderView();
+          touch(); renderView(); toast('V'+g+' · 1 try logged');
         }},'V'+g));
     });
     card.appendChild(picker);
+    card.appendChild(styleRow('boulder'));
     appendClimbs(card,'boulder',s,prior);
-    wrap.appendChild(card);
+    logging.appendChild(card);
   } else {
     var rcard=h('div',{class:'logsection'});
-    rcard.appendChild(styleRow('route'));
+    rcard.appendChild(h('h2',{class:'picker-label'},'Route grade'));
     var sel=h('select',{class:'inp', style:{maxWidth:'118px'}, 'aria-label':'Route grade'});
     SPORT.forEach(function(lbl,i){ sel.appendChild(h('option',{value:String(i), selected:(i===4)}, lbl)); });
     rcard.appendChild(h('div',{style:{display:'flex',gap:'8px',alignItems:'center',flexWrap:'wrap'}},
@@ -1099,18 +1167,19 @@ function buildClimb(){
       h('button',{class:'btn ghost sm', onclick:function(){
         var nr={ id:newId(), grade:Number(sel.value), attempts:1, sent:false, tags:pending.route.slice() };
         editable().routes.push(nr); activeClimb.route=nr.id;
-        touch(); renderView();
+        touch(); renderView(); toast(SPORT[nr.grade]+' · 1 try logged');
       }},'Add route')
     ));
+    rcard.appendChild(styleRow('route'));
     appendClimbs(rcard,'route',s,prior);
-    wrap.appendChild(rcard);
+    logging.appendChild(rcard);
   }
 
   /* One notes field per day, shown on both sub-pages — the diary belongs to
      the session, not to whichever discipline you happened to open. */
-  var ncard=h('div',{});
-  ncard.appendChild(h('label',{class:'noteslabel',htmlFor:'session-notes'},'Session notes'));
-  var ta=h('textarea',{class:'inp', id:'session-notes', value:(s&&s.notes)||'',
+  var ncard=h('section',{class:'notes-panel'});
+  ncard.appendChild(h('label',{class:'noteslabel',htmlFor:'session-notes'},ic('book',17),'Session notes'));
+  var ta=h('textarea',{class:'inp', id:'session-notes', placeholder:'What clicked today?', value:(s&&s.notes)||'',
     oninput:function(e){ editable().notes=e.target.value; touch(); }});
   ncard.appendChild(ta);
 
@@ -1132,10 +1201,8 @@ function buildClimb(){
       try{ ta.setSelectionRange(ta.value.length, ta.value.length); }catch(e){}
     }}, p));
   });
-  ncard.appendChild(prow);
-  wrap.appendChild(ncard);
-
-  wrap.appendChild(finishButton());
+  ncard.appendChild(h('details',{class:'note-prompts'},h('summary',{},'Writing prompts'),prow));
+  ncard.appendChild(finishButton()); layout.appendChild(ncard);
   return wrap;
 }
 
@@ -1300,6 +1367,7 @@ function fmtEndurance(e){
 function buildTrain(){
   var wrap=h('div',{class:'wrap'});
   var s=viewOf(curDate);
+  wrap.appendChild(h('h1',{class:'sessiontitle'},'Training'));
   wrap.appendChild(dateBar());
   wrap.appendChild(planStrip());
 
@@ -1551,15 +1619,15 @@ function roseSvg(dims, sc, o){
       /* The selected wedge lifts: lit bands go full opacity, empty ones warm
          up, so the choice is visible on the rose and not only in the chips. */
       svg+='<path d="'+roseBand(idx,r0,r1,null,n)+'" data-dim="'+d.key+'" data-fill="'+(lit?'on':'off')+'"'+
-        ' fill="'+(lit?'#33C39E':(on?'#3A332B':'#29241E'))+'"'+
+        ' fill="'+(lit?'#356f4c':(on?'#adcaac':'#dae4d5'))+'"'+
         (lit?' opacity="'+(on?1:0.85)+'"':'')+'/>';
     }
   });
   dims.forEach(function(d,idx){
     var q=rosePol(-90+idx*st, ROSE.R1+22);
     var an = idx===0 ? 'middle' : (q[0]>ROSE.CX+4 ? 'start' : (q[0]<ROSE.CX-4 ? 'end' : 'middle'));
-    svg+='<text x="'+q[0].toFixed(1)+'" y="'+(q[1]+4).toFixed(1)+'" text-anchor="'+an+'" fill="#7E766B" font-size="'+fs+'">'+
-      svgText(d.label)+'<tspan fill="#B7B0A5"> '+d.n+'</tspan></text>';
+    svg+='<text x="'+q[0].toFixed(1)+'" y="'+(q[1]+4).toFixed(1)+'" text-anchor="'+an+'" fill="#445b49" font-size="'+fs+'">'+
+      svgText(d.label)+'<tspan fill="#385541"> '+d.n+'</tspan></text>';
   });
   /* Hit sectors last so they sit on top, and full-width so the gaps between
      wedges are not dead zones. */
@@ -2006,6 +2074,7 @@ function importData(file){
 
 function buildData(){
   var wrap=h('div',{class:'wrap'});
+  wrap.appendChild(h('h1',{class:'sessiontitle'},'Data'));
   function plural(n,word){ return n+' '+word+(n===1?'':'s'); }
 
   /* Backup */
@@ -2093,7 +2162,6 @@ function toast(msg){
 function mount(){
   var app=document.getElementById('app'); app.innerHTML=''; app.className='app';
   app.appendChild(buildHeader());
-  tabsHost=h('div',{}); app.appendChild(tabsHost);
   viewHost=h('div',{}); app.appendChild(viewHost);
   toastEl=h('div',{class:'toast', role:'status', 'aria-live':'polite'}); app.appendChild(toastEl);
   renderTabs(); renderView();

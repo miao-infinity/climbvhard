@@ -3,8 +3,8 @@
 Same geometry drives both. Pure stdlib (no rasteriser on the box)."""
 import math, struct, zlib, sys
 
-BG    = '#16130F'
-CHALK = '#F1EDE6'
+BG    = '#245A40'
+CHALK = '#FFFDF4'
 S = 512.0
 SS = 4
 
