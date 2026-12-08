@@ -156,3 +156,58 @@ class SessionLogTest(unittest.TestCase):
         self.page.get_by_text("Blue arete", exact=True).click()
         expect(self.page.get_by_label("Beta note")).to_have_value("High left foot")
         expect(self.page.locator(".trycount")).to_have_text("2 tries")
+
+    def test_project_notebook_and_session_pin(self):
+        self.page.goto(self.url)
+        self.page.evaluate("""() => {
+            function visit(date, boulders, routes) {
+                return {id:date,date,boulders,routes,exercises:[],endurance:[],notes:''};
+            }
+            function climb(id, grade, name, beta, attempts, sent) {
+                return {id,grade,name,beta,attempts,sent,tags:[]};
+            }
+            const first = climb('a',5,'Blue arete','Try the left foot',3,false);
+            const second = {...first,id:'b',projectId:'a',beta:'Foot held',attempts:2,sent:true};
+            const route = climb('r',0,'Corner','Bridge higher',1,false);
+            localStorage.setItem('crux:sessions',JSON.stringify([
+                visit('2025-01-10',[first],[route]),visit('2025-01-12',[second],[])
+            ]));
+        }""")
+        self.page.reload()
+        self.button("Projects").click()
+        self.page.get_by_role("button", name="V5 Blue arete").click()
+        expect(self.page.locator(".project-visit time").first).to_have_attribute("datetime", "2025-01-12")
+        expect(self.page.locator(".visit-result")).to_have_text(["2 tries · Sent", "3 tries · Project"])
+        expect(self.page.locator(".project-visit .project-note")).to_have_text(["Foot held", "Try the left foot"])
+        self.page.get_by_label("Next time").fill("Turn the hip")
+        self.button("Pin to session").click()
+        self.button("Data").click()
+        with self.page.expect_download() as download:
+            self.button("Export").click()
+        self.page.evaluate("localStorage.clear()")
+        self.page.reload()
+        self.button("Data").click()
+        self.page.locator("input[type=file]").set_input_files(download.value.path())
+        expect(self.page.get_by_text("Imported 2 sessions", exact=False)).to_be_visible()
+        self.page.reload()
+        pinned = self.page.locator(".pinned-project")
+        expect(pinned).to_contain_text("Turn the hip")
+        expect(self.button("Finish session")).to_be_disabled()
+        pinned.get_by_role("button", name="V5 · Blue arete").click()
+        expect(self.page.get_by_label("Next time")).to_have_value("Turn the hip")
+        self.button("Projects").click()
+        self.page.get_by_role("button", name=".10a Corner").click()
+        self.button("Pin to session").click()
+        self.button("Climb").click()
+        expect(pinned).to_contain_text("Corner")
+        expect(pinned).not_to_contain_text("Blue arete")
+        self.button("Log a try").click()
+        expect(self.page.locator(".trycount")).to_have_text("1 try")
+        self.button("Log a try").click()
+        expect(self.page.locator(".trycount")).to_have_text("2 tries")
+        self.button("Finish session").click()
+        pinned.get_by_role("button", name=".10a · Corner").click()
+        expect(self.page.locator(".visit-result")).to_have_text(["2 tries · Project", "1 try · Project"])
+        self.button("Unpin project").click()
+        self.button("Climb").click()
+        expect(pinned).to_have_count(0)

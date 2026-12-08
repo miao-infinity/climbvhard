@@ -115,6 +115,13 @@
   .project-details textarea.inp{min-height:60px;}
   .last-climb{font-size:13px;color:var(--dim);border-left:2px solid var(--line);padding-left:10px;margin:7px 0;overflow-wrap:anywhere;}
   .last-climb p,.project-beta{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0;}
+  .pinned-project{border-left:2px solid var(--accent);padding:0 12px;margin:18px 0;}
+  .project-link{display:block;padding:0;min-height:32px;border:0;background:none;color:var(--accent);font:600 16px var(--font);text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+  .pinned-project .btn,.pin-action{margin-top:8px;}
+  .project-note{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.5 var(--serif);}
+  .project-heading{margin-top:10px;overflow-wrap:anywhere;}
+  .project-visit{border-top:1px solid var(--line);padding:12px 0;}
+  .visit-result{color:var(--dim);font-size:13px;margin-left:12px;}
   .noteslabel{display:block;font-weight:600;margin-bottom:8px;}
   .sessiontitle{font-size:24px;line-height:1.2;letter-spacing:-.03em;margin:0 0 16px;}
   .gpill{position:relative;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--dim);font-family:var(--mono);font-weight:600;font-size:15px;cursor:pointer;display:grid;place-items:center;transition:.12s;padding:0 8px;}
@@ -392,6 +399,7 @@ var DIM_KEYS=['strength','movement','power','coordination','mobility'];
 
 /* ---------- icons ---------- */
 var ICONS={
+  book:'<path d="M5 4h14v16H7a2 2 0 0 1-2-2V4zm0 13h14M9 4v8l2-2 2 2V4"/>',
   plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -529,6 +537,9 @@ var climbMode = (load('crux:climbmode','boulder')==='sport') ? 'sport' : 'boulde
    day's saved work for correction. */
 var justSaved=null;
 var tabsHost, viewHost;
+var openProject=null;
+var nextNotes=Object.assign(Object.create(null),load('crux:nextnotes',{}));
+var pinnedProject=load('crux:pinned',null);
 
 function saveSessions(){ save('crux:sessions', sessions); }
 function saveTags(){ save('crux:tags', tags); }
@@ -662,6 +673,14 @@ function commit(){
   sessions=sessions.filter(function(s){ return !isEmptySession(s); });
   sessions.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; });
   saveSessions();
+  var projects=projectIndex();
+  Object.keys(nextNotes).forEach(function(key){
+    if(!projects.has(key)) delete nextNotes[key];
+  });
+  save('crux:nextnotes',nextNotes);
+  if(pinnedProject && !projects.has(pinnedProject)){
+    pinnedProject=null; save('crux:pinned',null);
+  }
 }
 
 /* Update the action in place while a text field has focus. */
@@ -800,12 +819,17 @@ function sessionsAsc(){
 var PEAK='<svg viewBox="0 0 512 512" width="30" height="30" aria-label="Cookie" role="img"><path d="M84 384 L196 214 L262 288 L344 158 L432 384" fill="none" stroke="#F1EDE6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function buildHeader(){
   return h('div',{class:'top'},
-    h('span',{class:'mark', html:PEAK})
+    h('span',{class:'mark', html:PEAK}),
+    h('button',{class:'chip', onclick:function(){ navigate('data'); }},'Data')
   );
+}
+function navigate(id){
+  tab=id; dataMsg=null; resetArmed=false; exEdit=false; selDim=null; openProject=null;
+  renderTabs(); renderView();
 }
 function tabBtn(id,label,icon){
   return h('button',{ class:'tab'+(tab===id?' active':''),
-    onclick:function(){ tab=id; dataMsg=null; resetArmed=false; exEdit=false; selDim=null; renderTabs(); renderView(); } },
+    onclick:function(){ navigate(id); } },
     ic(icon,16), label);
 }
 function renderTabs(){
@@ -814,7 +838,7 @@ function renderTabs(){
     tabBtn('climb','Climb','mountain'),
     tabBtn('train','Train','dumbbell'),
     tabBtn('analysis','Analysis','trend'),
-    tabBtn('data','Data','save')
+    tabBtn('projects','Projects','book')
   ));
 }
 
@@ -915,43 +939,59 @@ function planBody(curDow, headEl){
 /* ---------- climb view ---------- */
 // The original entry ID identifies a project. Each return visit gets its own
 // entry ID so names can change and two problems can share the same name.
-function previousProjects(kind, includeToday){
-  var key=kind==='boulder'?'boulders':'routes';
-  var byProject=new Map();
+function projectIndex(until,includeDay){
+  var projects=new Map();
   sessionsAsc().reverse().forEach(function(session){
-    if(session.date>curDate || (session.date===curDate && !includeToday)) return;
-    (session[key]||[]).slice().reverse().forEach(function(climb){
-      if(!(climb.name||'').trim()) return;
-      var id=climb.projectId||climb.id;
-      if(!byProject.has(id)) byProject.set(id,{climb:climb,date:session.date});
+    if(until && (session.date>until || (session.date===until && !includeDay))) return;
+    ['boulder','route'].forEach(function(kind){
+      var entries=kind==='boulder'?session.boulders:session.routes;
+      (entries||[]).slice().reverse().forEach(function(climb){
+        if(!(climb.name||'').trim()) return;
+        var id=climb.projectId||climb.id;
+        var key=kind+'/'+id;
+        if(!projects.has(key)) projects.set(key,{key:key,id:id,kind:kind,latest:climb,visits:[]});
+        projects.get(key).visits.push({climb:climb,date:session.date});
+      });
     });
   });
-  return byProject;
+  return projects;
 }
-
-function appendClimbs(card, kind, session){
+function projectGrade(project){
+  return project.kind==='boulder'?'V'+project.latest.grade:SPORT[project.latest.grade];
+}
+function showProject(key){
+  tab='projects'; openProject=key;
+  renderTabs(); renderView();
+}
+function logProjectTry(project){
+  var kind=project.kind, old=project.latest;
+  var entries=editable()[kind==='boulder'?'boulders':'routes'];
+  var climb=entries.find(function(entry){return (entry.projectId||entry.id)===project.id;});
+  if(climb) climb.attempts++;
+  else {
+    climb={id:newId(),projectId:project.id,name:old.name,beta:old.beta||'',grade:old.grade,
+      attempts:1,sent:false,tags:old.tags.slice()};
+    entries.push(climb);
+  }
+  climbMode=kind==='boulder'?'boulder':'sport'; save('crux:climbmode',climbMode);
+  pending[kind]=climb.tags.slice(); activeClimb[kind]=climb.id;
+  touch(); navigate('climb');
+  var row=document.getElementById('climb-'+climb.id);
+  row.focus({preventScroll:true}); row.scrollIntoView({block:'nearest'});
+}
+function appendClimbs(card, kind, session, prior){
   var key=kind==='boulder'?'boulders':'routes';
   var entries=(session && session[key])||[];
-  var prior=previousProjects(kind, justSaved===curDate || !!(session && session.append));
   var logged=new Set(entries.map(function(c){ return c.projectId||c.id; }));
   var list=h('section',{class:'project-list'});
   var more=h('details',{},h('summary',{},'More projects'));
   var count=0;
-  prior.forEach(function(visit,id){
-    if(logged.has(id)) return;
-    var old=visit.climb;
+  prior.forEach(function(project){
+    if(project.kind!==kind || logged.has(project.id)) return;
+    if(curDate===todayStr() && project.key===pinnedProject) return;
     if(!count) list.appendChild(h('h2',{},'Recent projects'));
-    var grade=kind==='boulder'?'V'+old.grade:SPORT[old.grade];
-    var button=h('button',{class:'project-pick',onclick:function(){
-      var climb={id:newId(),projectId:id,name:old.name,beta:old.beta||'',grade:old.grade,
-        attempts:1,sent:false,tags:old.tags.slice()};
-      editable()[key].push(climb);
-      pending[kind]=climb.tags.slice(); activeClimb[kind]=climb.id;
-      touch(); renderView();
-      var row=document.getElementById('climb-'+climb.id);
-      row.focus({preventScroll:true});
-      row.scrollIntoView({block:'nearest'});
-    }},h('span',{class:'grade'},grade),h('span',{class:'name'},old.name),ic('plus',14));
+    var button=h('button',{class:'project-pick',onclick:function(){ logProjectTry(project); }},
+      h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},project.latest.name),ic('plus',14));
     (count<3?list:more).appendChild(button);
     count++;
   });
@@ -959,9 +999,49 @@ function appendClimbs(card, kind, session){
   if(count) card.appendChild(list);
   entries.forEach(function(climb){
     var boulder=kind==='boulder';
+    var project=prior.get(kind+'/'+climb.projectId);
     card.appendChild(climbRow(climb,kind,boulder?'V'+climb.grade:SPORT[climb.grade],
-      boulder?vColor(climb.grade):rColor(climb.grade),prior.get(climb.projectId)));
+      boulder?vColor(climb.grade):rColor(climb.grade),project && project.visits[0]));
   });
+}
+function buildProjects(){
+  var wrap=h('div',{class:'wrap'});
+  var projects=projectIndex();
+  var selected=projects.get(openProject);
+  if(!selected){
+    wrap.appendChild(h('h1',{class:'sessiontitle'},'Projects'));
+    if(!projects.size) wrap.appendChild(h('p',{class:'hint'},'Give a climb a name under Name & beta, then finish the session to start its project page.'));
+    projects.forEach(function(project){
+      wrap.appendChild(h('button',{class:'project-pick',onclick:function(){showProject(project.key);}},
+        h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},project.latest.name),
+        h('span',{class:'grade'},project.key===pinnedProject?'Pinned':fmtShort(project.visits[0].date))));
+    });
+    return wrap;
+  }
+  wrap.appendChild(h('button',{class:'chip',onclick:function(){navigate('projects');}},'‹ All projects'));
+  wrap.appendChild(h('h1',{class:'sessiontitle project-heading'},selected.latest.name));
+  wrap.appendChild(h('div',{class:'hint'},(selected.kind==='boulder'?'Boulder':'Sport')+' · '+projectGrade(selected)));
+  wrap.appendChild(h('label',{class:'noteslabel',htmlFor:'next-note'},'Next time'));
+  wrap.appendChild(h('textarea',{id:'next-note',class:'inp',maxLength:500,value:nextNotes[selected.key]||'',
+    placeholder:'What will you try on the next visit?',oninput:function(e){
+      if(e.target.value) nextNotes[selected.key]=e.target.value;
+      else delete nextNotes[selected.key];
+      save('crux:nextnotes',nextNotes);
+    }}));
+  var isPinned=selected.key===pinnedProject;
+  wrap.appendChild(h('button',{class:'btn ghost sm pin-action','aria-pressed':String(isPinned),
+    onclick:function(){
+      pinnedProject=isPinned?null:selected.key; save('crux:pinned',pinnedProject); renderView();
+    }},isPinned?'Unpin project':'Pin to session'));
+  wrap.appendChild(h('h2',{class:'lbl'},'Visit timeline'));
+  selected.visits.forEach(function(visit){
+    var c=visit.climb;
+    wrap.appendChild(h('div',{class:'project-visit'},
+      h('time',{dateTime:visit.date},parseLocal(visit.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})),
+      h('span',{class:'visit-result'},c.attempts+(c.attempts===1?' try':' tries')+' · '+(c.sent?'Sent':'Project')),
+      c.beta ? h('p',{class:'project-note'},c.beta) : null));
+  });
+  return wrap;
 }
 function buildClimb(){
   var wrap=h('div',{class:'wrap'});
@@ -970,6 +1050,18 @@ function buildClimb(){
   wrap.appendChild(dateBar());
   wrap.appendChild(planStrip());
 
+  var prior=projectIndex(curDate,justSaved===curDate || !!(s && s.append));
+  if(pinnedProject && curDate===todayStr()){
+    var pinned=projectIndex(curDate,true).get(pinnedProject);
+    if(pinned){
+      wrap.appendChild(h('section',{class:'pinned-project'},
+        h('div',{class:'lbl first'},'Pinned project'),
+        h('button',{class:'project-link', onclick:function(){showProject(pinned.key);}},
+          projectGrade(pinned)+' · '+pinned.latest.name),
+        nextNotes[pinned.key] ? h('p',{class:'project-note'},nextNotes[pinned.key]) : null,
+        h('button',{class:'btn ghost sm',onclick:function(){logProjectTry(pinned);}},'Log a try')));
+    }
+  }
   /* Boulder and sport are separate sub-pages: a normal session is one or the
      other, so showing both at once was half a screen of dead weight. */
   var disc=h('div',{class:'disc'});
@@ -992,7 +1084,7 @@ function buildClimb(){
         }},'V'+g));
     });
     card.appendChild(picker);
-    appendClimbs(card,'boulder',s);
+    appendClimbs(card,'boulder',s,prior);
     wrap.appendChild(card);
   } else {
     var rcard=h('div',{class:'logsection'});
@@ -1007,7 +1099,7 @@ function buildClimb(){
         touch(); renderView();
       }},'Add route')
     ));
-    appendClimbs(rcard,'route',s);
+    appendClimbs(rcard,'route',s,prior);
     wrap.appendChild(rcard);
   }
 
@@ -1733,7 +1825,7 @@ function sessionCard(s){
     s.boulders.forEach(function(b){
       g1.appendChild(h('div',{class:'sline'},
         h('b',{style:{color:vColor(b.grade)}},'V'+b.grade),
-        b.name ? h('strong',{},b.name) : null,
+        b.name ? h('button',{class:'project-link',onclick:function(){showProject('boulder/'+(b.projectId||b.id));}},b.name) : null,
         h('span',{}, (b.sent?'sent':'project')+' · '+b.attempts+(b.attempts===1?' try':' tries')),
         b.tags.map(function(t){ return h('span',{class:'stag'}, t); })
       ));
@@ -1746,7 +1838,7 @@ function sessionCard(s){
     s.routes.forEach(function(r){
       g2.appendChild(h('div',{class:'sline'},
         h('b',{style:{color:rColor(r.grade)}}, SPORT[r.grade]),
-        r.name ? h('strong',{},r.name) : null,
+        r.name ? h('button',{class:'project-link',onclick:function(){showProject('route/'+(r.projectId||r.id));}},r.name) : null,
         h('span',{}, (r.sent?'sent':'project')+' · '+r.attempts+(r.attempts===1?' try':' tries')),
         r.tags.map(function(t){ return h('span',{class:'stag'}, t); })
       ));
@@ -1792,7 +1884,7 @@ function sessionCard(s){
 /* ---------- backup / restore ---------- */
 function exportData(){
   var payload={ app:'crux', schema:SCHEMA, exported:new Date().toISOString(),
-    sessions:sessions, tags:tags, plan:plan, presets:exPresets };
+    sessions:sessions, tags:tags, plan:plan, presets:exPresets, nextNotes:nextNotes, pinnedProject:pinnedProject };
   var url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
   var a=h('a',{href:url, download:'crux-backup-'+todayStr()+'.json'});
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -1887,6 +1979,16 @@ function importData(file){
     if(data.plan && typeof data.plan==='object'){
       plan=normalizePlan(data.plan, plan); savePlan(); planNote=' Plan restored.';
     }
+    var projects=projectIndex();
+    if(data.nextNotes && typeof data.nextNotes==='object'){
+      projects.forEach(function(project,key){
+        if(!nextNotes[key] && typeof data.nextNotes[key]==='string') nextNotes[key]=data.nextNotes[key].slice(0,500);
+      });
+      save('crux:nextnotes',nextNotes);
+    }
+    if(!projects.has(pinnedProject) && projects.has(data.pinnedProject)){
+      pinnedProject=data.pinnedProject; save('crux:pinned',pinnedProject);
+    }
     var p=normalizePresets(data.presets);
     if(p){ exPresets=p; savePresets(); }
     commit();
@@ -1930,6 +2032,8 @@ function buildData(){
   card2.appendChild(h('div',{class:'foot'},
     h('button',{class:'reset', onclick:function(){
       if(!resetArmed){ resetArmed=true; dataMsg=null; renderView(); setTimeout(function(){ resetArmed=false; },4000); return; }
+      pinnedProject=null; nextNotes=Object.create(null);
+      save('crux:pinned',null); save('crux:nextnotes',nextNotes);
       sessions=[]; drafts={}; justSaved=null; tags={ boulder:BASE_BOULDER_TAGS.slice(), route:BASE_ROUTE_TAGS.slice() };
       plan=normalizePlan(null, DEFAULT_PLAN); exPresets=cloneOf(DEFAULT_EX_GROUPS);
       saveSessions(); persistDrafts(); saveTags(); savePlan(); savePresets(); resetArmed=false;
@@ -1966,7 +2070,8 @@ function renderView(){
   viewHost.appendChild(
     tab==='climb' ? buildClimb() :
     tab==='train' ? buildTrain() :
-    tab==='analysis' ? buildAnalysis() : buildData()
+    tab==='analysis' ? buildAnalysis() :
+    tab==='projects' ? buildProjects() : buildData()
   );
 }
 /* Transient confirmation, lives at the app level so renderView() (which only
