@@ -195,7 +195,10 @@ class SessionLogTest(unittest.TestCase):
         # A second visit with the same name is selected with the keyboard.
         note.press("End")
         note.press_sequentially(" @heel")
-        expect(choices).to_have_count(1)
+        expect(choices, note.evaluate("""el => JSON.stringify({
+            html: el.innerHTML, caret: getSelection().anchorNode?.textContent,
+            offset: getSelection().anchorOffset, menu: document.querySelector('[role=listbox]').innerText
+        })""")).to_have_count(1)
         note.press("Enter")
         expect(note).to_have_text("Compare @Roof tomorrow. @Roof · 2")
         note.press_sequentially("@")
