@@ -158,7 +158,25 @@ const noteReferences = (() => {
       selection.removeAllRanges();
       selection.addRange(range);
       // Inserting through the editing command keeps the mention in native undo history.
-      document.execCommand('insertHTML',false,atom(token).outerHTML + (tail ? '' : '&nbsp;'));
+      const inserted = atom(token);
+      inserted.id = 'mention-'+newId();
+      document.execCommand('insertHTML',false,inserted.outerHTML + (tail ? '' : '&nbsp;'));
+      const mention = document.getElementById(inserted.id);
+      if (mention) {
+        mention.removeAttribute('id');
+        // Some engines leave the selection inside the non-editable mention.
+        // Continue in the following text, including after a touch selection.
+        body.focus({preventScroll:true});
+        const next = mention.nextSibling;
+        if (next?.nodeType===Node.TEXT_NODE) {
+          selection.collapse(next, !tail && next.length ? 1 : 0);
+        } else {
+          range.setStartAfter(mention);
+          range.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      }
       close();
     }
     function highlight(index) {
