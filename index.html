@@ -286,8 +286,8 @@
   .week-nav button,.review-back{min-height:44px;min-width:44px;}
   .sess{border-top:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere;}
   .sessdate{font-size:15px;margin:0;font-weight:600;}
-  .journal-links{display:flex;flex-wrap:wrap;gap:0 16px;}
-  .journal-links button{min-height:44px;}
+  .journal-links{display:flex;flex-wrap:wrap;gap:4px 16px;}
+  .journal-links .project-link{display:inline-flex;align-items:center;gap:9px;max-width:100%;min-height:44px;}
   .sess summary{cursor:pointer;padding:8px 0;color:var(--dim);font-size:13px;}
   .sessbody{padding:0 0 10px;}
   .sessgrp{margin-top:12px;}
@@ -1918,12 +1918,12 @@ function sessionCard(s){
   var links=h('div',{class:'journal-links'});
   var linked=new Set();
   function linkClimb(kind,climb){
-    var key=kind+'/'+(climb.projectId||climb.id);
+    var key=photoKey(kind,climb);
     if((!(climb.name||'').trim() && !climbPhotos.has(key)) || linked.has(key)) return;
     linked.add(key);
     links.appendChild(h('button',{class:'project-link',onclick:function(){
       showProject(key); window.scrollTo(0,0);
-    }},climbTitle(kind,climb)));
+    }},climbPhotos.preview(key,'',true),h('span',{},climbTitle(kind,climb))));
   }
   (s.boulders||[]).forEach(function(c){linkClimb('boulder',c);});
   (s.routes||[]).forEach(function(c){linkClimb('route',c);});
