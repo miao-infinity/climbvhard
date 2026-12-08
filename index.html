@@ -104,6 +104,17 @@
   .logsection .del{min-height:44px;min-width:44px;}
   .logsection .del{margin-left:auto;}
   .logsection .chip{min-height:32px;}
+  .project-list{margin-top:14px;}
+  .project-list h2{font-size:13px;color:var(--dim);margin:0 0 4px;}
+  .project-pick{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:7px 0;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:var(--chalk);font:inherit;cursor:pointer;}
+  .project-pick .grade{font-size:13px;color:var(--muted);}
+  .project-pick .name{flex:1;overflow-wrap:anywhere;}
+  .project-details summary,.project-list summary{font-size:13px;padding:8px 0;cursor:pointer;color:var(--dim);overflow-wrap:anywhere;}
+  .project-details label{display:block;color:var(--dim);font-size:13px;margin:6px 0;}
+  .project-details .inp{margin-top:4px;}
+  .project-details textarea.inp{min-height:60px;}
+  .last-climb{font-size:13px;color:var(--dim);border-left:2px solid var(--line);padding-left:10px;margin:7px 0;overflow-wrap:anywhere;}
+  .last-climb p,.project-beta{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0;}
   .noteslabel{display:block;font-weight:600;margin-bottom:8px;}
   .sessiontitle{font-size:24px;line-height:1.2;letter-spacing:-.03em;margin:0 0 16px;}
   .gpill{position:relative;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--dim);font-family:var(--mono);font-weight:600;font-size:15px;cursor:pointer;display:grid;place-items:center;transition:.12s;padding:0 8px;}
@@ -902,6 +913,56 @@ function planBody(curDow, headEl){
 }
 
 /* ---------- climb view ---------- */
+// The original entry ID identifies a project. Each return visit gets its own
+// entry ID so names can change and two problems can share the same name.
+function previousProjects(kind, includeToday){
+  var key=kind==='boulder'?'boulders':'routes';
+  var byProject=new Map();
+  sessionsAsc().reverse().forEach(function(session){
+    if(session.date>curDate || (session.date===curDate && !includeToday)) return;
+    (session[key]||[]).slice().reverse().forEach(function(climb){
+      if(!(climb.name||'').trim()) return;
+      var id=climb.projectId||climb.id;
+      if(!byProject.has(id)) byProject.set(id,{climb:climb,date:session.date});
+    });
+  });
+  return byProject;
+}
+
+function appendClimbs(card, kind, session){
+  var key=kind==='boulder'?'boulders':'routes';
+  var entries=(session && session[key])||[];
+  var prior=previousProjects(kind, justSaved===curDate || !!(session && session.append));
+  var logged=new Set(entries.map(function(c){ return c.projectId||c.id; }));
+  var list=h('section',{class:'project-list'});
+  var more=h('details',{},h('summary',{},'More projects'));
+  var count=0;
+  prior.forEach(function(visit,id){
+    if(logged.has(id)) return;
+    var old=visit.climb;
+    if(!count) list.appendChild(h('h2',{},'Recent projects'));
+    var grade=kind==='boulder'?'V'+old.grade:SPORT[old.grade];
+    var button=h('button',{class:'project-pick',onclick:function(){
+      var climb={id:newId(),projectId:id,name:old.name,beta:old.beta||'',grade:old.grade,
+        attempts:1,sent:false,tags:old.tags.slice()};
+      editable()[key].push(climb);
+      pending[kind]=climb.tags.slice(); activeClimb[kind]=climb.id;
+      touch(); renderView();
+      var row=document.getElementById('climb-'+climb.id);
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'nearest'});
+    }},h('span',{class:'grade'},grade),h('span',{class:'name'},old.name),ic('plus',14));
+    (count<3?list:more).appendChild(button);
+    count++;
+  });
+  if(count>3) list.appendChild(more);
+  if(count) card.appendChild(list);
+  entries.forEach(function(climb){
+    var boulder=kind==='boulder';
+    card.appendChild(climbRow(climb,kind,boulder?'V'+climb.grade:SPORT[climb.grade],
+      boulder?vColor(climb.grade):rColor(climb.grade),prior.get(climb.projectId)));
+  });
+}
 function buildClimb(){
   var wrap=h('div',{class:'wrap'});
   var s=viewOf(curDate);
@@ -931,11 +992,7 @@ function buildClimb(){
         }},'V'+g));
     });
     card.appendChild(picker);
-    var list=h('div',{style:{marginTop:'12px'}});
-    ((s&&s.boulders)||[]).forEach(function(b){
-      list.appendChild(climbRow(b,'boulder','V'+b.grade, vColor(b.grade)));
-    });
-    if(s&&s.boulders.length) card.appendChild(list);
+    appendClimbs(card,'boulder',s);
     wrap.appendChild(card);
   } else {
     var rcard=h('div',{class:'logsection'});
@@ -950,11 +1007,7 @@ function buildClimb(){
         touch(); renderView();
       }},'Add route')
     ));
-    var rlist=h('div',{style:{marginTop:'12px'}});
-    ((s&&s.routes)||[]).forEach(function(r){
-      rlist.appendChild(climbRow(r,'route',SPORT[r.grade], rColor(r.grade)));
-    });
-    if(s&&s.routes.length) rcard.appendChild(rlist);
+    appendClimbs(rcard,'route',s);
     wrap.appendChild(rcard);
   }
 
@@ -991,7 +1044,7 @@ function buildClimb(){
   return wrap;
 }
 
-function climbRow(item, kind, label, color){
+function climbRow(item, kind, label, color, previous){
   /* `item` may belong to the saved session, which must never be mutated in
      place. Every handler re-resolves the same climb inside the draft, so the
      first tap clones the day and edits the copy. */
@@ -1000,7 +1053,7 @@ function climbRow(item, kind, label, color){
     for(i=0;i<arr.length;i++) if(arr[i].id===item.id) return arr[i];
     return null;
   }
-  var row=h('div',{class:'climb'});
+  var row=h('div',{class:'climb',id:'climb-'+item.id, tabIndex:-1,role:'group','aria-label':label});
   var top=h('div',{class:'climbtop'});
 
   top.appendChild(h('span',{class:'cg', style:{background:color}}, label));
@@ -1012,6 +1065,25 @@ function climbRow(item, kind, label, color){
     touch(); renderView();
   }}, ic('x',16)));
   row.appendChild(top);
+
+  var summary=h('summary',{},(item.name||'').trim()||'Name & beta');
+  function field(title,tag,key,max){
+    return h('label',{},title,h(tag,{class:'inp',maxLength:max,value:item[key]||'',
+      oninput:function(e){
+        var climb=live(); if(!climb) return;
+        climb[key]=e.target.value;
+        if(key==='name') summary.textContent=climb.name.trim()||'Name & beta';
+        touch();
+      }}));
+  }
+  row.appendChild(h('details',{class:'project-details'},summary,
+    field('Climb name','input','name',80),field('Beta note','textarea','beta',500)));
+  if(previous){
+    var last=previous.climb;
+    row.appendChild(h('div',{class:'last-climb'},
+      'Last time · '+fmtDate(previous.date)+' · '+last.attempts+(last.attempts===1?' try':' tries')+
+      ' · '+(last.sent?'sent':'project'),last.beta?h('p',{},last.beta):null));
+  }
 
   var count=h('span',{class:'trycount','aria-live':'polite'});
   var fewer=h('button',{class:'undo-try','aria-label':'One fewer attempt',
@@ -1661,9 +1733,11 @@ function sessionCard(s){
     s.boulders.forEach(function(b){
       g1.appendChild(h('div',{class:'sline'},
         h('b',{style:{color:vColor(b.grade)}},'V'+b.grade),
+        b.name ? h('strong',{},b.name) : null,
         h('span',{}, (b.sent?'sent':'project')+' · '+b.attempts+(b.attempts===1?' try':' tries')),
         b.tags.map(function(t){ return h('span',{class:'stag'}, t); })
       ));
+      if(b.beta) g1.appendChild(h('p',{class:'project-beta'},b.beta));
     });
     body.appendChild(g1);
   }
@@ -1672,9 +1746,11 @@ function sessionCard(s){
     s.routes.forEach(function(r){
       g2.appendChild(h('div',{class:'sline'},
         h('b',{style:{color:rColor(r.grade)}}, SPORT[r.grade]),
+        r.name ? h('strong',{},r.name) : null,
         h('span',{}, (r.sent?'sent':'project')+' · '+r.attempts+(r.attempts===1?' try':' tries')),
         r.tags.map(function(t){ return h('span',{class:'stag'}, t); })
       ));
+      if(r.beta) g2.appendChild(h('p',{class:'project-beta'},r.beta));
     });
     body.appendChild(g2);
   }
@@ -1735,6 +1811,9 @@ function normalizeSession(s){
       return { id:(typeof c.id==='string'&&c.id)?c.id:newId(), grade:g,
         attempts:Math.max(1,Math.round(Number(c.attempts))||1),
         sent: c.sent!==false,
+        name: typeof c.name==='string'?c.name.slice(0,80):'',
+        beta: typeof c.beta==='string'?c.beta.slice(0,500):'',
+        projectId: typeof c.projectId==='string'?c.projectId:undefined,
         tags: Array.isArray(c.tags) ? c.tags.filter(function(t){ return typeof t==='string'; }).map(function(t){ return t.slice(0,24); }).slice(0,12) : [] };
     }).filter(Boolean) : [];
   }
