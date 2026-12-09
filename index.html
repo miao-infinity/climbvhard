@@ -430,6 +430,28 @@
   .reference-list .name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .reference-list .name{min-width:0;}
   .reference-list .hint{margin-top:12px;}
+  .planhead{background:#e8efdf;border-radius:10px;gap:12px;padding:10px 14px;min-height:54px;}
+  .plan-copy{display:grid;gap:2px;flex:1;min-width:0;}
+  .plandow{text-transform:uppercase;font-size:10px;letter-spacing:.085em;color:#456349;}
+  .plantext{white-space:normal;color:var(--chalk);font-size:15px;font-weight:550;line-height:1.35;overflow-wrap:anywhere;}
+  .training-picker,.grade-focus{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:16px;}
+  .training-groups{display:flex;gap:6px;flex-wrap:wrap;}
+  .group-choice,.goal-grade{color:var(--accent);font:600 14px var(--font);background:var(--raise);border:1px solid transparent;border-radius:7px;padding:6px 10px;min-height:40px;cursor:pointer;}
+  .group-choice[aria-pressed=true]{background:var(--accent);color:white;}
+  .training-picker .rosecard:not(:empty){margin:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 0 0;}
+  .training-picker .chip{min-height:40px;}
+  .training-work>.training-picker{margin-bottom:14px;}
+  .training-balance summary{color:var(--dim);cursor:pointer;min-height:44px;padding:10px 0;}
+  .grade-focus{background:#e8efdf;margin:12px 0 16px;}
+  .focus-head,.focus-project .project-link{display:flex;align-items:center;gap:8px;}
+  .focus-head{justify-content:space-between;}
+  .focus-head h2{margin:0;font:600 21px var(--serif);}
+  .goal-grade{font-size:16px;border-color:#a4b5a4;background:var(--panel);}
+  .focus-totals{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0;}
+  .focus-totals .stat{background:transparent;border:0;text-align:left;padding:2px;}
+  .focus-project{border-top:1px solid #c7d6bf;padding-top:8px;margin-top:12px;overflow-wrap:anywhere;}
+  .focus-empty{margin:8px 0 0;color:var(--dim);}
+  .board-context{display:block;color:var(--dim);font-size:13px;overflow-wrap:anywhere;}
 </style>
 </head>
 <body>
@@ -484,6 +506,8 @@ var NOTE_PROMPTS=['Highlight','Learned','Process win','Challenge','Next experime
 var BASE_BOULDER_TAGS=['power','dynamic','slab','coordo','moon','tension'];
 var BASE_ROUTE_TAGS=['indoor','outdoor'];
 var SCHEMA=3;
+var targetGrade=load('crux:targetGrade',8);
+if(!V_GRADES.includes(targetGrade)) targetGrade=8;
 var DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 var DEFAULT_PLAN={ Mon:'Strength — hangboard + frenchies', Tue:'Rest / mobility', Wed:'Power — limit boulders + campus', Thu:'Rest / antagonists', Fri:'Technique — precision, tension, commitment', Sat:'Projecting — apply it', Sun:'Rest' };
 /* Word-bounded so "Wrestling" is not mistaken for a rest day. */
@@ -802,9 +826,12 @@ var finishButtonEl=null;
    wipes viewHost, so a wedge tapped while a weight field is focused would
    destroy the input, drop focus and dismiss the iOS keyboard mid-entry.
    This preserves focus while editing the training plan. */
-var roseHost=null, roseChips=null, roseOnPick=null, roseOnCardio=null;
+var groupChoices=null, roseHost=null, roseChips=null, roseOnPick=null, roseOnCardio=null;
 function paintRose(){
   if(!roseHost) return;
+  groupChoices.querySelectorAll('button').forEach(function(button){
+    button.setAttribute('aria-pressed',String(button.value===selDim));
+  });
   var dims=dimCounts(trainScope()), max=0, i;
   for(i=0;i<dims.length;i++) if(dims[i].n>max) max=dims[i].n;
   roseHost.innerHTML=roseSvg(dims, roseScale(max,5),
@@ -900,21 +927,33 @@ function roseChipsFor(key){
    nothing. dimCounts keys by date into a set, so overlaying a draft on an
    already-saved day cannot double-count it. */
 function trainScope(){
-  var from=addDays(todayStr(),-29);
-  var out=sessions.filter(function(s){ return s.date>=from; });
-  if(drafts[curDate] && curDate>=from) out=out.concat([drafts[curDate]]);
+  var from=addDays(curDate,-29), draft=drafts[curDate];
+  var out=sessions.filter(function(s){
+    return s.date>=from && s.date<=curDate && (s.date!==curDate || !draft || draft.append);
+  });
+  if(draft) out.push(draft);
   return out;
 }
-function buildRosePicker(onPick, onCardio){
+function buildTrainingPicker(onPick, onCardio, list){
   roseOnPick=onPick; roseOnCardio=onCardio;
   roseHost=h('div',{class:'rosebleed'});
   roseChips=h('div',{class:'rosecard'});
   var head=h('div',{class:'rose rosefree'});
-  head.appendChild(h('div',{class:'csub', style:{margin:'0 2px 2px'}},'sessions · last 30 days'));
   head.appendChild(roseHost);
-  var frag=h('div',{});
-  frag.appendChild(head);
-  frag.appendChild(roseChips);
+  groupChoices=h('div',{class:'training-groups',role:'group','aria-label':'Exercise group'});
+  exPresets.concat([{key:'cardio',label:'Cardio'}]).forEach(function(group){
+    groupChoices.appendChild(h('button',{class:'group-choice',value:group.key,onclick:function(){
+      selDim=group.key; exEdit=false; paintRose();
+    }},group.label));
+  });
+  var focus=plan[DAYS[(parseLocal(curDate).getDay()+6)%7]]||'';
+  if(!selDim && !isRest(focus)){
+    var group=exPresets.find(function(g){return focus.toLowerCase().startsWith(g.label.toLowerCase());});
+    if(group) selDim=group.key;
+  }
+  var frag=h('div',{class:'training-work'},
+    h('section',{class:'training-picker'},h('h2',{class:'picker-label'},'Add an exercise'),groupChoices,roseChips),
+    list,h('details',{class:'training-balance'},h('summary',{},'Training balance · last 30 days'),head));
   paintRose();
   return frag;
 }
@@ -960,9 +999,9 @@ function renderTabs(){
 function dateBar(){
   return h('div',{class:'datebar'},
     h('input',{type:'date', class:'inp', value:curDate, 'aria-label':'Session date',
-      onchange:function(e){ curDate=e.target.value||todayStr(); justSaved=null;
+      onchange:function(e){ curDate=e.target.value||todayStr(); justSaved=null; selDim=null; exEdit=false;
         pending={ boulder:[], route:[] }; activeClimb={ boulder:null, route:null }; renderView(); }}),
-    h('button',{class:'btn ghost sm', onclick:function(){ curDate=todayStr(); justSaved=null;
+    h('button',{class:'btn ghost sm', onclick:function(){ curDate=todayStr(); justSaved=null; selDim=null; exEdit=false;
         pending={ boulder:[], route:[] }; activeClimb={ boulder:null, route:null }; renderView(); }},'Today')
   );
 }
@@ -1012,7 +1051,7 @@ function planStrip(){
   chev.style.transform = planOpen ? 'rotate(180deg)' : '';
   box.appendChild(h('button',{class:'planhead', 'aria-expanded':String(planOpen),
     onclick:function(){ planOpen=!planOpen; renderView(); }},
-    h('span',{class:'plandow'}, dow.toUpperCase()), h('span',{style:{color:'var(--muted)',flex:'none'}},'·'), head, chev));
+    h('span',{class:'plan-copy'},h('span',{class:'plandow'},dow+' · Weekly plan'),head),chev));
   if(planOpen) box.appendChild(planBody(dow, head));
   return box;
 }
@@ -1033,6 +1072,7 @@ function planBody(curDow, headEl){
         plan[d]=e.target.value; savePlan();
         row.className='day'+(isRest(plan[d])?' rest':''); renderMk();
         if(d===curDow){
+          selDim=null;
           headEl.textContent = plan[d].trim()||'Rest';
           headEl.className='plantext'+(isRest(plan[d])?' rest':'');
         }
@@ -1089,6 +1129,10 @@ function projectIndex(until,includeDay){
   });
   return projects;
 }
+function projectName(project){
+  return h('span',{class:'name'},climbTitle(project.kind,project.latest),
+    project.latest.board?h('small',{class:'board-context'},project.latest.board):null);
+}
 function projectGrade(project){
   return project.kind==='boulder'?'V'+project.latest.grade:SPORT[project.latest.grade];
 }
@@ -1102,7 +1146,7 @@ function logProjectTry(project){
   var climb=entries.find(function(entry){return (entry.projectId||entry.id)===project.id;});
   if(climb) climb.attempts++;
   else {
-    climb={id:newId(),projectId:project.id,name:old.name,beta:old.beta||'',grade:old.grade,
+    climb={id:newId(),projectId:project.id,name:old.name,beta:old.beta||'',board:old.board||'',grade:old.grade,
       attempts:1,sent:false,tags:old.tags.slice()};
     entries.push(climb);
   }
@@ -1124,7 +1168,7 @@ function appendClimbs(card, kind, session, prior){
     if(curDate===todayStr() && project.key===pinnedProject) return;
     if(!count) list.appendChild(h('h2',{},'Recent projects'));
     var button=h('button',{class:'project-pick',onclick:function(){ logProjectTry(project); }},
-      climbPhotos.preview(project.key,'',true),h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},climbTitle(project.kind,project.latest)),ic('plus',14));
+      climbPhotos.preview(project.key,'',true),h('span',{class:'grade'},projectGrade(project)),projectName(project),ic('plus',14));
     (count<3?list:more).appendChild(button);
     count++;
   });
@@ -1149,7 +1193,7 @@ function buildProjects(){
     if(!projects.size) wrap.appendChild(h('p',{class:'hint'},'Give a climb a name or add a photo under Name & beta, then finish the session to start its project page.'));
     projects.forEach(function(project){
       wrap.appendChild(h('button',{class:'project-pick',onclick:function(){showProject(project.key);}},
-        climbPhotos.preview(project.key,'',true),h('span',{class:'grade'},projectGrade(project)),h('span',{class:'name'},climbTitle(project.kind,project.latest)),
+        climbPhotos.preview(project.key,'',true),h('span',{class:'grade'},projectGrade(project)),projectName(project),
         h('span',{class:'grade'},project.key===pinnedProject?'Pinned':fmtShort(project.visits[0].date))));
     });
     return wrap;
@@ -1176,6 +1220,7 @@ function buildProjects(){
     wrap.appendChild(h('div',{class:'project-visit'},
       h('time',{dateTime:visit.date},parseLocal(visit.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})),
       h('span',{class:'visit-result'},c.attempts+(c.attempts===1?' try':' tries')+' · '+(c.sent?'Sent':'Project')),
+      c.board ? h('span',{class:'board-context'},c.board) : null,
       c.beta ? h('p',{class:'project-note'},c.beta) : null));
   });
   return wrap;
@@ -1320,7 +1365,7 @@ function climbRow(item, kind, label, color, previous){
 
   var summary=h('summary',{},(item.name||'').trim()||'Name & beta');
   function field(title,tag,key,max){
-    return h('label',{},title,h(tag,{class:'inp',maxLength:max,value:item[key]||'',
+    return h('label',{},title,h(tag,{class:'inp',maxLength:max,value:item[key]||'',placeholder:key==='board'?'e.g. Kilter · 40°':null,
       oninput:function(e){
         var climb=live(); if(!climb) return;
         climb[key]=e.target.value;
@@ -1331,12 +1376,13 @@ function climbRow(item, kind, label, color, previous){
   var key=photoKey(kind,item);
   row.appendChild(h('details',{class:'project-details',open:!!previous && climbPhotos.has(key)},summary,
     field('Climb name','input','name',80),field('Beta note','textarea','beta',500),
+    kind==='boulder'?field('Board & angle (optional)','input','board',60):null,
     climbPhotos.editor(key,'Photo of '+climbTitle(kind,item))));
   if(previous){
     var last=previous.climb;
     row.appendChild(h('div',{class:'last-climb'},
       'Last time · '+fmtDate(previous.date)+' · '+last.attempts+(last.attempts===1?' try':' tries')+
-      ' · '+(last.sent?'sent':'project'),last.beta?h('p',{},last.beta):null));
+      ' · '+(last.sent?'sent':'project'),last.board?h('span',{class:'board-context'},last.board):null,last.beta?h('p',{},last.beta):null));
   }
 
   var count=h('span',{class:'trycount','aria-live':'polite'});
@@ -1459,7 +1505,10 @@ function fmtEndurance(e){
 function buildTrain(){
   var wrap=h('div',{class:'wrap'});
   var s=viewOf(curDate);
-  wrap.appendChild(h('h1',{class:'sessiontitle'},'Training'));
+  wrap.appendChild(h('header',{class:'journal-head'},h('h1',{class:'sessiontitle'},'Training'),
+    h('button',{class:'btn ghost sm',onclick:function(){
+      tab='journal'; renderTabs(); journalMode(weekStart(curDate>todayStr()?todayStr():curDate));
+    }},'V'+targetGrade+' · Weekly review')));
   wrap.appendChild(dateBar());
   wrap.appendChild(planStrip());
 
@@ -1479,6 +1528,7 @@ function buildTrain(){
     editable().exercises.push(item);
     touch();
     list.appendChild(exerciseRow(item));
+    list.lastElementChild.scrollIntoView({block:'nearest'});
     paintRose();
     toast(nm+' added');
   }
@@ -1491,17 +1541,14 @@ function buildTrain(){
     editable().endurance.push(item);
     touch();
     list.appendChild(enduranceRow(item));
+    list.lastElementChild.scrollIntoView({block:'nearest'});
     paintRose();      /* cardio is a wedge too — keep it in sync */
     toast(nm+' added');
   }
 
-  /* The rose is the picker now, so it leads the page — you choose what to
-     train from what you have been neglecting, then the rows follow. */
-  wrap.appendChild(buildRosePicker(addNamed, addEndurance));
-
   ((s&&s.endurance)||[]).forEach(function(en){ list.appendChild(enduranceRow(en)); });
   ((s&&s.exercises)||[]).forEach(function(ex){ list.appendChild(exerciseRow(ex)); });
-  wrap.appendChild(list);
+  wrap.appendChild(buildTrainingPicker(addNamed,addEndurance,list));
 
   wrap.appendChild(finishButton());
   return wrap;
@@ -1749,6 +1796,36 @@ function buildJournal(){
   }},'Show older sessions'));
   return wrap;
 }
+function gradeFocus(scope){
+  var select=h('select',{class:'goal-grade','aria-label':'Target boulder grade',onchange:function(){
+    targetGrade=Number(select.value); save('crux:targetGrade',targetGrade); renderView();
+    document.querySelector('.goal-grade').focus({preventScroll:true});
+  }});
+  V_GRADES.forEach(function(g){select.appendChild(h('option',{value:String(g),selected:g===targetGrade},'V'+g));});
+  var tries=0,days=0,sends=0,latest=null,latestDate='';
+  scope.forEach(function(day){
+    var climbs=(day.boulders||[]).filter(function(c){return c.grade===targetGrade;});
+    if(climbs.length) days++;
+    climbs.forEach(function(c){
+      tries+=c.attempts; if(c.sent) sends++;
+      if((c.name||'').trim() && day.date>=latestDate){ latest=c; latestDate=day.date; }
+    });
+  });
+  var panel=h('section',{class:'grade-focus','aria-label':'Target grade this week'},
+    h('div',{class:'focus-head'},h('h2',{},'Target grade'),select));
+  if(!tries){ panel.appendChild(h('p',{class:'focus-empty'},'No V'+targetGrade+' tries logged this week.')); return panel; }
+  panel.appendChild(h('div',{class:'focus-totals'},
+    stat(String(tries),tries===1?'Try':'Tries'),stat(String(days),days===1?'Session':'Sessions'),stat(String(sends),sends===1?'Send':'Sends')));
+  if(latest){
+    var key=photoKey('boulder',latest);
+    panel.appendChild(h('div',{class:'focus-project'},
+      h('button',{class:'project-link',onclick:function(){showProject(key); window.scrollTo(0,0);}},
+        climbPhotos.preview(key,'',true),latest.name,' ›'),
+      h('span',{class:'hint'},fmtShort(latestDate)+(latest.board?' · '+latest.board:'')),
+      latest.beta?h('p',{class:'project-note'},latest.beta):null));
+  }
+  return panel;
+}
 function buildWeeklyReview(){
   var wrap=h('div',{class:'wrap'});
   var start=reviewWeek, end=addDays(start,6);
@@ -1761,6 +1838,7 @@ function buildWeeklyReview(){
     h('span',{},parseLocal(start).toLocaleDateString(undefined,format)+' – '+parseLocal(end).toLocaleDateString(undefined,format)),
     h('button',{class:'btn ghost sm','aria-label':'Next week',disabled:start>=weekStart(todayStr()),
       onclick:function(){journalMode(addDays(start,7));}},'›')));
+  wrap.appendChild(gradeFocus(scope));
   if(!scope.length){
     wrap.appendChild(h('p',{class:'hint'},'No finished sessions this week.'));
     return wrap;
@@ -1834,7 +1912,7 @@ function buildWeeklyReview(){
   /* boulder pyramid */
   var pyr=h('div',{class:'chart'});
   pyr.appendChild(h('div',{class:'ctitle'},'Boulder pyramid'));
-  pyr.appendChild(h('div',{class:'csub'},'sends by grade — faded bar is all climbs tried'));
+  pyr.appendChild(h('div',{class:'csub'},'Sends / logged visits by grade. Return visits count again.'));
   var gs={}; Object.keys(bySendGrade).forEach(function(g){gs[g]=1;}); Object.keys(byTryGrade).forEach(function(g){gs[g]=1;});
   var glist=Object.keys(gs).map(Number).sort(function(a,b){return b-a;});
   if(!glist.length) pyr.appendChild(h('div',{class:'cnote'},'No boulders this week.'));
@@ -2048,7 +2126,7 @@ function sessionCard(s){
 
 /* ---------- backup / restore ---------- */
 async function exportData(){
-  var payload={ app:'crux', schema:SCHEMA, exported:new Date().toISOString(),
+  var payload={ app:'crux', schema:SCHEMA, exported:new Date().toISOString(), targetGrade:targetGrade,
     sessions:sessions, tags:tags, plan:plan, presets:exPresets, nextNotes:nextNotes, pinnedProject:pinnedProject };
   try { payload.photos=await climbPhotos.backup(photoKeysFor(sessions)); }
   catch(e){ dataMsg={text:'Couldn’t read climb photos for this backup. Try again.',ok:false}; renderView(); return; }
@@ -2071,6 +2149,7 @@ function normalizeSession(s){
         attempts:Math.max(1,Math.round(Number(c.attempts))||1),
         sent: c.sent!==false,
         name: typeof c.name==='string'?c.name.slice(0,80):'',
+        board: typeof c.board==='string'?c.board.slice(0,60):'',
         beta: typeof c.beta==='string'?c.beta.slice(0,500):'',
         projectId: typeof c.projectId==='string'?c.projectId:undefined,
         tags: Array.isArray(c.tags) ? c.tags.filter(function(t){ return typeof t==='string'; }).map(function(t){ return t.slice(0,24); }).slice(0,12) : [] };
@@ -2144,6 +2223,7 @@ function importData(file){
       });
       saveTags();
     }
+    if(V_GRADES.includes(data.targetGrade)){targetGrade=data.targetGrade; save('crux:targetGrade',targetGrade);}
     var planNote='';
     if(data.plan && typeof data.plan==='object'){
       plan=normalizePlan(data.plan, plan); savePlan(); planNote=' Plan restored.';
@@ -2204,6 +2284,7 @@ function buildData(){
       if(!resetArmed){ resetArmed=true; dataMsg=null; renderView(); setTimeout(function(){ resetArmed=false; },4000); return; }
       try { await climbPhotos.clear(); }
       catch(e){ dataMsg={text:'Couldn’t erase climb photos. Try again.',ok:false}; resetArmed=false; renderView(); return; }
+      targetGrade=8; save('crux:targetGrade',targetGrade);
       pinnedProject=null; nextNotes=Object.create(null);
       save('crux:pinned',null); save('crux:nextnotes',nextNotes);
       sessions=[]; drafts={}; justSaved=null; tags={ boulder:BASE_BOULDER_TAGS.slice(), route:BASE_ROUTE_TAGS.slice() };

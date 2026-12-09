@@ -18,7 +18,7 @@ const noteReferences = (() => {
       seen.add(ref.token);
       return true;
     }).map(ref => ({kind:ref.kind, id:ref.id, key:ref.key, date:ref.date, token:ref.token,
-      grade:ref.grade, name:String(ref.name || '').slice(0,80), beta:String(ref.beta || '').slice(0,500),
+      grade:ref.grade, board:String(ref.board || '').slice(0,60), name:String(ref.name || '').slice(0,80), beta:String(ref.beta || '').slice(0,500),
       attempts:Math.max(1,Math.round(Number(ref.attempts)) || 1), sent:ref.sent === true}));
   }
 
@@ -38,7 +38,7 @@ const noteReferences = (() => {
 
   function recall(ref) {
     const el = dialog(title(ref));
-    el.append(h('p',{class:'reference-meta'},ref.grade+' · '+fmtDate(ref.date)+' · '+result(ref)));
+    el.append(h('p',{class:'reference-meta'},ref.grade+' · '+fmtDate(ref.date)+' · '+result(ref)+(ref.board?' · '+ref.board:'')));
     const picture = climbPhotos.preview(ref.key,'Photo of '+title(ref));
     if (picture) el.append(picture);
     el.append(h('p',{class:'project-note'},ref.beta || 'No beta recorded for this visit.'));
@@ -76,7 +76,7 @@ const noteReferences = (() => {
     return days.flatMap(day => ['boulder','route'].flatMap(kind =>
       (day[kind === 'boulder' ? 'boulders' : 'routes'] || []).map(climb => ({
         date:day.date, kind, id:climb.id, key:photoKey(kind,climb), name:(climb.name || '').trim(),
-        grade:kind === 'boulder' ? 'V'+climb.grade : SPORT[climb.grade], beta:climb.beta || '',
+        grade:kind === 'boulder' ? 'V'+climb.grade : SPORT[climb.grade], beta:climb.beta || '',board:climb.board || '',
         attempts:climb.attempts, sent:!!climb.sent
       }))));
   }
@@ -200,7 +200,7 @@ const noteReferences = (() => {
       trigger = range;
       const query = match[1].trim().toLowerCase();
       climbs ||= candidates(date);
-      found = climbs.filter(r => [r.name,r.grade,r.date,r.beta].join(' ').toLowerCase().includes(query));
+      found = climbs.filter(r => [r.name,r.grade,r.date,r.beta,r.board].join(' ').toLowerCase().includes(query));
       climbPhotos.releasePreviews(list);
       list.replaceChildren();
       found.forEach((ref,i) => {
@@ -208,7 +208,7 @@ const noteReferences = (() => {
           onmousedown:e => e.preventDefault(),onclick:() => choose(i)},
           climbPhotos.preview(ref.key,'',true),h('span',{class:'grade'},ref.grade),
           h('span',{class:'name'},title(ref),h('small',{},(ref.date===date?'This session':fmtDate(ref.date))+
-            ' · '+result(ref)+(ref.beta?' · '+ref.beta:'')))));
+            ' · '+result(ref)+(ref.board?' · '+ref.board:'')+(ref.beta?' · '+ref.beta:'')))));
       });
       if (!found.length) list.append(h('p',{class:'hint'},climbs.length?'No matching climbs.':'Log a climb to mention it here.'));
       list.hidden=false;
